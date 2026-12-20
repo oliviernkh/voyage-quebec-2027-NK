@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Voyage Québec – Été 2027</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Voyage Québec <span>Été 2027</span></h1>
+    <p class="sub">Suivi de préparation</p>
+  </div>
+</header>
+
+<section class="wrap lock" id="lock">
+  <form class="panel lock-box" id="lock-form" autocomplete="on">
+    <h2>Accès réservé</h2>
+    <p class="note">Saisissez le mot de passe du voyage.</p>
+    <input type="text" name="username" value="voyage" autocomplete="username" hidden>
+    <input type="password" id="pwd" autocomplete="current-password" required aria-label="Mot de passe">
+    <label class="remember"><input type="checkbox" id="remember" checked> Se souvenir sur cet appareil</label>
+    <button type="submit" id="unlock">Ouvrir</button>
+    <p class="err" id="lock-err" role="alert"></p>
+  </form>
+</section>
+
+<main class="wrap" id="main" hidden>
+  <section class="cards" aria-label="En bref">
+    <div class="card big">
+      <div class="label">Départ</div>
+      <div class="value" id="j-depart">—</div>
+      <div class="hint">Paris CDG → Québec YQB · lun. 19/07/2027</div>
+    </div>
+    <div class="card">
+      <div class="label">Retour</div>
+      <div class="value small">09/08/2027</div>
+      <div class="hint">YQB → CDG, sans escale · 21 nuits</div>
+    </div>
+    <div class="card">
+      <div class="label">Budget</div>
+      <div class="value small">15 000 €</div>
+      <div class="hint">tout compris, 5 personnes</div>
+    </div>
+    <div class="card">
+      <div class="label">Contraintes</div>
+      <div class="value small">Sans gluten · piscine</div>
+      <div class="hint">cuisine équipée à chaque étape</div>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-ech">
+    <h2 id="h-ech">Échéances</h2>
+    <p class="note">Jours restants calculés à la date du jour. Sauf mention « preuve directe », ce sont des recommandations de prudence et non des dates limites officielles (voir §2bis du suivi).</p>
+    <ul class="deadlines" id="deadlines"></ul>
+  </section>
+
+  <section class="doc-layout">
+    <nav class="toc" aria-label="Sommaire">
+      <div class="toc-head">Sommaire</div>
+      <ol id="toc"></ol>
+    </nav>
+    <article class="doc" id="doc"><p>Chargement du suivi…</p></article>
+  </section>
+</main>
+
+<footer class="wrap foot" id="foot" hidden>
+  Suivi mis à jour le <span id="lastmod">—</span> · <a href="#" id="logout">Verrouiller</a>
+</footer>
+
+<script src="/vendor/marked.umd.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
