@@ -192,7 +192,9 @@
       var mr = LABEL[leg.mealRisk] ? leg.mealRisk : 'muted';
       rep.appendChild(el('span', 'pill ' + mr, LABEL[mr]));
       add(dl, el('dt', null, 'Où dormir'), heb, el('dt', null, 'Repas'), rep);
-      add(body, top, dl, leg.note ? el('p', 'note', leg.note) : null);
+      var tr = trajet(i);
+      add(body, top, dl, tr ? el('p', 'drive', tr) : null, leg.note ? el('p', 'note', leg.note) : null);
+      li.id = 'etape-' + (i + 1);
       add(ol, add(li, el('div', 'stripe'), body));
     });
   }
@@ -222,6 +224,65 @@
       });
       add(h, add(det, ol));
     });
+  }
+
+  /* Carte */
+  var ROUTE = null, CARTE = null;
+  var ARRETS = ['vds', 'sf', 'tad', 'rdl', 'perce', 'bic', 'yqb'];
+  var routePromise = fetch('/content/route.json').then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (r) { ROUTE = r; return r; }).catch(function () { return null; });
+
+  function trajet(i) {
+    if (!ROUTE) return '';
+    var km = 0, h = 0, ferry = false;
+    ROUTE.legs.forEach(function (l) {
+      if (l.etape !== i) return;
+      if (l.ferry) ferry = true; else { km += l.km; h += l.h; }
+    });
+    if (!km && !ferry) return '';
+    var hh = Math.floor(h), mm = Math.round((h - hh) * 60 / 5) * 5;
+    var duree = hh ? hh + ' h' + (mm ? ' ' + (mm < 10 ? '0' : '') + mm : '') : mm + ' min';
+    return 'Pour y arriver : ' + km + ' km, environ ' + duree + ' de route' + (ferry ? ', plus le traversier' : '') + '.';
+  }
+
+  function couleur(i) {
+    return getComputedStyle(document.documentElement).getPropertyValue('--c' + (i % 7 + 1)).trim();
+  }
+
+  function rendreCarte() {
+    if (CARTE || !ROUTE || typeof L === 'undefined' || $('tab-itineraire').hidden) return;
+    CARTE = L.map('map', { scrollWheelZoom: false, zoomSnap: 0.25 });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; contributeurs <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(CARTE);
+    var tout = [];
+    ROUTE.legs.forEach(function (l) {
+      tout = tout.concat(l.coords);
+      L.polyline(l.coords, { color: couleur(l.etape), weight: l.ferry ? 4 : 5, opacity: .9, dashArray: l.ferry ? '2 9' : null, lineCap: 'round' }).addTo(CARTE);
+    });
+    var p = ROUTE.points;
+    (DATA.planning || []).forEach(function (leg, i) {
+      var cle = ARRETS[i];
+      if (!cle || !p[cle]) return;
+      var pos = p[cle];
+      var icon = L.divIcon({ className: '', html: '<div class="pin" style="--c:' + couleur(i) + '">' + (i + 1) + '</div>', iconSize: [30, 30], iconAnchor: [15, 15] });
+      var pop = el('div');
+      add(pop, el('b', null, leg.etape), el('div', null, leg.dates + ', ' + leg.nights + (leg.nights > 1 ? ' nuits' : ' nuit')));
+      var a = el('a', null, 'Voir la fiche');
+      a.href = '#etape-' + (i + 1);
+      a.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        var f = $('etape-' + (i + 1));
+        f.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        f.classList.add('flash');
+        setTimeout(function () { f.classList.remove('flash'); }, 1600);
+      });
+      pop.appendChild(a);
+      L.marker(pos, { icon: icon, title: leg.etape }).addTo(CARTE).bindPopup(pop);
+    });
+    CARTE.fitBounds(L.latLngBounds(tout), { padding: [24, 24] });
+    $('map-note').textContent = 'Tracés routiers calculés avec OpenStreetMap (service OSRM), sans pauses. Pointillés : traversier Saint-Siméon – Rivière-du-Loup. Le point 4 marque Rivière-du-Loup, l’hébergement de cette nuit n’étant pas encore choisi.';
   }
 
   /* Cases cochées, gardées sur l'appareil */
@@ -308,6 +369,7 @@
     var t = location.hash.slice(1);
     if (TABS.indexOf(t) < 0) t = 'essentiel';
     TABS.forEach(function (n) { $('tab-' + n).hidden = n !== t; });
+    if (t === 'itineraire') safely(rendreCarte);
     document.querySelectorAll('.tabs a').forEach(function (a) {
       if (a.dataset.tab === t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
@@ -317,10 +379,13 @@
   var DATA = {};
   function demarrer(html) {
     DATA = lire(html);
+    return routePromise.then(function () { afficherTout(); });
+  }
+  function afficherTout() {
     [rendreEnTete, rendreMaintenant, rendreItineraire, rendrePrix, rendreAFaire, rendreJournal].forEach(function (f) { safely(function () { f(DATA); }); });
-    montrerOnglet();
     $('lock').hidden = true;
     $('app').hidden = false;
+    montrerOnglet();
   }
 
   /* ---------- Déchiffrement ---------- */

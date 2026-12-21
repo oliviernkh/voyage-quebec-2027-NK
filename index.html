@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -56,7 +57,9 @@
 
     <section class="tab" id="tab-itineraire" hidden>
       <h2>Étape par étape</h2>
-      <p class="lede">Brouillon d'itinéraire, revu à chaque point complet.</p>
+      <p class="lede">Brouillon d'itinéraire, revu à chaque point complet. Touchez une étape sur la carte pour la retrouver dans la liste.</p>
+      <div class="map" id="map" role="region" aria-label="Carte de l'itinéraire"></div>
+      <p class="map-note" id="map-note"></p>
       <ol class="legs" id="legs"></ol>
     </section>
 
@@ -88,6 +91,7 @@
   </footer>
 </div>
 
+<script src="/vendor/leaflet/leaflet.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>
