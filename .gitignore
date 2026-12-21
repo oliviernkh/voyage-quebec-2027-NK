@@ -3,3 +3,4 @@
 # Le suivi en clair ne doit jamais être publié
 content/suivi.md
 *.md.clair
+node_modules

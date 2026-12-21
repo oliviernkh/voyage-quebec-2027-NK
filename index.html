@@ -44,6 +44,7 @@
     <a href="#prix" data-tab="prix">Prix</a>
     <a href="#a-faire" data-tab="a-faire">À faire</a>
     <a href="#journal" data-tab="journal">Journal</a>
+    <a href="#propositions" data-tab="propositions">Propositions <span class="badge" id="props-badge" hidden></span></a>
   </nav>
 
   <main class="main">
@@ -83,7 +84,33 @@
       <h2>Décisions prises</h2>
       <ol class="timeline" id="decisions"></ol>
     </section>
+
+    <section class="tab" id="tab-propositions" hidden>
+      <h2>À valider</h2>
+      <p class="lede">Un changement s’applique au carnet dès que vous l’avez validé tous les deux, chacun avec son code. La tâche du dimanche le reporte ensuite dans le tableau de bord.</p>
+      <p class="err" id="props-etat"></p>
+      <div id="props-attente"></div>
+      <h2 id="props-historique-titre" hidden>Historique</h2>
+      <div id="props-historique"></div>
+    </section>
   </main>
+
+  <button class="chat-fab" id="chat-fab" type="button" aria-label="Ouvrir l’assistant du voyage">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>
+    <span>Assistant</span>
+  </button>
+  <aside class="chat" id="chat" hidden aria-label="Assistant du voyage">
+    <div class="chat-head">
+      <b>Assistant du voyage</b>
+      <button type="button" id="chat-close" aria-label="Fermer l’assistant">×</button>
+    </div>
+    <div class="chat-ctx" id="chat-ctx" hidden><span id="chat-ctx-txt"></span><button type="button" id="chat-ctx-x" aria-label="Retirer l’élément commenté">×</button></div>
+    <div class="chat-log" id="chat-log" aria-live="polite"></div>
+    <form class="chat-form" id="chat-form">
+      <textarea id="chat-input" rows="2" placeholder="Ex. : et si on passait 3 nuits à Percé ?" aria-label="Votre message"></textarea>
+      <button type="submit" id="chat-send" aria-label="Envoyer">Envoyer</button>
+    </form>
+  </aside>
 
   <footer class="foot">
     <span>Mis à jour automatiquement avec le suivi hebdomadaire.</span>

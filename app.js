@@ -167,7 +167,7 @@
     var w = $('watch');
     w.textContent = '';
     (d.vigilance || []).forEach(function (v) {
-      var li = el('li');
+      var li = el('li', v._modifie ? 'modifie' : '');
       if (v.titre) { li.appendChild(el('b', null, v.titre + ' : ')); }
       li.appendChild(document.createTextNode(v.texte));
       w.appendChild(li);
@@ -179,7 +179,7 @@
     ol.textContent = '';
     var LABEL = { ok: 'Cuisine', warn: 'Restaurant à repérer', muted: 'À vérifier' };
     (d.planning || []).forEach(function (leg, i) {
-      var li = el('li', 'leg');
+      var li = el('li', 'leg' + (leg._modifie ? ' modifie' : ''));
       li.style.setProperty('--c', COULEURS[i % COULEURS.length]);
       var body = el('div', 'body');
       var top = add(el('div', 'top'), el('h3', null, leg.etape), el('span', 'when', leg.dates + ', ' + leg.nights + (leg.nights > 1 ? ' nuits' : ' nuit')),
@@ -192,7 +192,7 @@
       var mr = LABEL[leg.mealRisk] ? leg.mealRisk : 'muted';
       rep.appendChild(el('span', 'pill ' + mr, LABEL[mr]));
       add(dl, el('dt', null, 'Où dormir'), heb, el('dt', null, 'Repas'), rep);
-      var tr = trajet(i);
+      var tr = trajet(leg.id);
       add(body, top, dl, tr ? el('p', 'drive', tr) : null, leg.note ? el('p', 'note', leg.note) : null);
       li.id = 'etape-' + (i + 1);
       add(ol, add(li, el('div', 'stripe'), body));
@@ -228,15 +228,18 @@
 
   /* Carte */
   var ROUTE = null, CARTE = null;
-  var ARRETS = ['vds', 'sf', 'tad', 'rdl', 'perce', 'bic', 'yqb'];
+  var ETAPES_INITIALES = ['leg-victo', 'leg-charlevoix', 'leg-tadoussac', 'leg-ferry', 'leg-perce', 'leg-retour-bsl', 'leg-derniere-nuit'];
+  var ARRETS = { 'leg-victo': 'vds', 'leg-charlevoix': 'sf', 'leg-tadoussac': 'tad', 'leg-ferry': 'rdl', 'leg-perce': 'perce', 'leg-retour-bsl': 'bic', 'leg-derniere-nuit': 'yqb' };
   var routePromise = fetch('/content/route.json').then(function (r) { return r.ok ? r.json() : null; })
     .then(function (r) { ROUTE = r; return r; }).catch(function () { return null; });
 
-  function trajet(i) {
+  function trajet(legId) {
     if (!ROUTE) return '';
+    var idx = ETAPES_INITIALES.indexOf(legId);
+    if (idx < 0) return '';
     var km = 0, h = 0, ferry = false;
     ROUTE.legs.forEach(function (l) {
-      if (l.etape !== i) return;
+      if (l.etape !== idx) return;
       if (l.ferry) ferry = true; else { km += l.km; h += l.h; }
     });
     if (!km && !ferry) return '';
@@ -249,6 +252,11 @@
     return getComputedStyle(document.documentElement).getPropertyValue('--c' + (i % 7 + 1)).trim();
   }
 
+  function couleurEtape(id) {
+    var i = (DATA.planning || []).map(function (x) { return x.id; }).indexOf(id);
+    return couleur(i < 0 ? ETAPES_INITIALES.indexOf(id) : i);
+  }
+
   function rendreCarte() {
     if (CARTE || !ROUTE || typeof L === 'undefined' || $('tab-itineraire').hidden) return;
     CARTE = L.map('map', { scrollWheelZoom: false, zoomSnap: 0.25 });
@@ -259,11 +267,11 @@
     var tout = [];
     ROUTE.legs.forEach(function (l) {
       tout = tout.concat(l.coords);
-      L.polyline(l.coords, { color: couleur(l.etape), weight: l.ferry ? 4 : 5, opacity: .9, dashArray: l.ferry ? '2 9' : null, lineCap: 'round' }).addTo(CARTE);
+      L.polyline(l.coords, { color: couleurEtape(ETAPES_INITIALES[l.etape]), weight: l.ferry ? 4 : 5, opacity: .9, dashArray: l.ferry ? '2 9' : null, lineCap: 'round' }).addTo(CARTE);
     });
     var p = ROUTE.points;
     (DATA.planning || []).forEach(function (leg, i) {
-      var cle = ARRETS[i];
+      var cle = ARRETS[leg.id];
       if (!cle || !p[cle]) return;
       var pos = p[cle];
       var icon = L.divIcon({ className: '', html: '<div class="pin" style="--c:' + couleur(i) + '">' + (i + 1) + '</div>', iconSize: [30, 30], iconAnchor: [15, 15] });
@@ -314,7 +322,7 @@
       }
       add(wrap, add(el('div', 'cat-head'), el('h3', null, cat), meter));
       list.forEach(function (it) {
-        var row = el('label', 'task' + (estFait(it.id) ? ' done' : ''));
+        var row = el('label', 'task' + (estFait(it.id) ? ' done' : '') + (it._modifie ? ' modifie' : ''));
         var cb = el('input'); cb.type = 'checkbox'; cb.checked = estFait(it.id);
         cb.addEventListener('change', function () {
           marquer(it.id, cb.checked);
@@ -359,12 +367,12 @@
     var ol = $('decisions');
     ol.textContent = '';
     (d.decisions || []).slice().reverse().forEach(function (x) {
-      add(ol, add(el('li'), el('div', 'd', x.date), el('div', null, x.texte)));
+      add(ol, add(el('li', x._modifie ? 'modifie' : ''), el('div', 'd', x.date), el('div', null, x.texte)));
     });
   }
 
   /* Onglets */
-  var TABS = ['essentiel', 'itineraire', 'prix', 'a-faire', 'journal'];
+  var TABS = ['essentiel', 'itineraire', 'prix', 'a-faire', 'journal', 'propositions'];
   function montrerOnglet() {
     var t = location.hash.slice(1);
     if (TABS.indexOf(t) < 0) t = 'essentiel';
@@ -377,16 +385,308 @@
   window.addEventListener('hashchange', function () { montrerOnglet(); window.scrollTo({ top: document.querySelector('.tabs').offsetTop }); });
 
   var DATA = {};
+  var BASE = null, MDP = null;
   function demarrer(html) {
-    DATA = lire(html);
-    return routePromise.then(function () { afficherTout(); });
+    BASE = lire(html);
+    DATA = appliquer(BASE, []);
+    return routePromise.then(function () { afficherTout(); chargerPropositions(); });
   }
   function afficherTout() {
-    [rendreEnTete, rendreMaintenant, rendreItineraire, rendrePrix, rendreAFaire, rendreJournal].forEach(function (f) { safely(function () { f(DATA); }); });
+    if (CARTE) { CARTE.remove(); CARTE = null; }
+    [rendreEnTete, rendreMaintenant, rendreItineraire, rendrePrix, rendreAFaire, rendreJournal, rendrePropositions, ajouterCommentaires].forEach(function (f) { safely(function () { f(DATA); }); });
     $('lock').hidden = true;
     $('app').hidden = false;
     montrerOnglet();
   }
+
+
+  /* ---------- Propositions validées à deux ---------- */
+  var PROPS = [], VALIDEURS = [];
+  var LIB_CHAMP = { dates: 'dates', etape: 'nom de l’étape', hebergement: 'hébergement', repas: 'repas', note: 'note', nights: 'nombre de nuits', label: 'intitulé', detail: 'détail', deadlineLabel: 'échéance', deadlineDate: 'date limite' };
+
+  function cloner(o) { return JSON.parse(JSON.stringify(o)); }
+
+  function appliquer(base, props) {
+    var d = cloner(base);
+    d.planning = d.planning || []; d.checklist = d.checklist || []; d.vigilance = d.vigilance || []; d.decisions = d.decisions || []; d.pack = d.pack || [];
+    props.forEach(function (p) {
+      var quand = p.valideeLe ? fmtIso(p.valideeLe.slice(0, 10)) : '';
+      p.changements.forEach(function (c, k) {
+        var liste = c.cible === 'planning' ? d.planning : (c.cible === 'checklist' ? d.checklist : null);
+        if (c.op === 'modifier' && liste) {
+          var x = liste.filter(function (y) { return y.id === c.id; })[0];
+          if (!x) return;
+          x[c.champ] = c.champ === 'nights' ? parseInt(c.valeur, 10) : c.valeur;
+          if (c.cible === 'checklist' && c.champ === 'deadlineDate') x.urgent = false;
+          x._modifie = true;
+        } else if (c.op === 'supprimer' && liste) {
+          var i = liste.map(function (y) { return y.id; }).indexOf(c.id);
+          if (i >= 0) liste.splice(i, 1);
+        } else if (c.op === 'ajouter') {
+          var it = cloner(c.item), id = 'prop-' + p.id.slice(0, 8) + '-' + k;
+          if (c.cible === 'checklist') {
+            d.checklist.push({ id: id, cat: it.cat || 'Ajouts validés', order: 900 + k, label: it.label, detail: it.detail || null, deadlineDate: it.deadlineDate || null, deadlineLabel: it.deadlineLabel || '', _modifie: true });
+          } else if (c.cible === 'planning') {
+            var pos = d.planning.map(function (y) { return y.id; }).indexOf(it.apres);
+            var leg = { id: id, dates: it.dates || '', nights: parseInt(it.nights, 10) || 1, etape: it.etape, hebergement: it.hebergement || 'À définir', repas: it.repas || 'À définir', mealRisk: 'muted', note: it.note || '', status: 'brouillon', _modifie: true };
+            if (pos < 0) d.planning.push(leg); else d.planning.splice(pos + 1, 0, leg);
+            d.planning.forEach(function (y, n) { y.order = n + 1; });
+          } else if (c.cible === 'vigilance') {
+            d.vigilance.push({ titre: it.titre || '', texte: it.texte, _modifie: true });
+          } else if (c.cible === 'decision') {
+            d.decisions.push({ date: quand, texte: it.texte, _modifie: true });
+          } else if (c.cible === 'pack') {
+            d.pack.push({ id: id, label: it.label });
+          }
+        }
+      });
+      d.decisions.push({ date: quand, texte: 'Modification validée par ' + noms(p) + ' : ' + p.titre + '.', _modifie: true });
+    });
+    return d;
+  }
+
+  function noms(p) {
+    return VALIDEURS.filter(function (v) { return p.validations && p.validations[v.id]; }).map(function (v) { return v.nom; }).join(' et ');
+  }
+
+  function decrire(c) {
+    var liste = c.cible === 'planning' ? (DATA.planning || []) : (DATA.checklist || []);
+    var cible = liste.filter(function (y) { return y.id === c.id; })[0];
+    var nom = cible ? (cible.etape || cible.label) : c.id;
+    if (c.op === 'modifier') {
+      var v = c.champ === 'deadlineDate' && /^\d{4}-/.test(c.valeur) ? fmtIso(c.valeur) : c.valeur;
+      return (c.cible === 'planning' ? 'Itinéraire' : 'À faire') + ', « ' + nom + ' » : ' + (LIB_CHAMP[c.champ] || c.champ) + ' → ' + v;
+    }
+    if (c.op === 'supprimer') return 'Retirer ' + (c.cible === 'planning' ? 'l’étape' : 'la tâche') + ' « ' + nom + ' »';
+    var i = c.item || {};
+    return {
+      checklist: 'Nouvelle tâche : ' + i.label + (i.deadlineDate ? ' (avant le ' + fmtIso(i.deadlineDate) + ')' : ''),
+      planning: 'Nouvelle étape : ' + i.etape + (i.dates ? ', ' + i.dates : ''),
+      vigilance: 'Nouveau point de vigilance : ' + (i.titre ? i.titre + ', ' : '') + i.texte,
+      decision: 'Nouvelle décision : ' + i.texte,
+      pack: 'À emporter : ' + i.label
+    }[c.cible] || '';
+  }
+
+  function api(chemin, corps) {
+    corps.motDePasse = MDP;
+    return fetch(chemin, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok) throw new Error(j.erreur || ('Erreur ' + r.status));
+          return j;
+        });
+      });
+  }
+
+  function chargerPropositions() {
+    return api('/api/propositions', { action: 'lister' }).then(function (j) {
+      PROPS = j.propositions || []; VALIDEURS = j.valideurs || [];
+      var validees = PROPS.filter(function (p) { return p.statut === 'validee'; })
+        .sort(function (x, y) { return (x.valideeLe || '').localeCompare(y.valideeLe || ''); });
+      DATA = appliquer(BASE, validees);
+      afficherTout();
+    }).catch(function (e) {
+      $('props-etat').textContent = 'Les propositions n’ont pas pu être chargées : ' + e.message;
+    });
+  }
+
+  function rendrePropositions() {
+    var enAttente = PROPS.filter(function (p) { return p.statut === 'en_attente'; });
+    var badge = $('props-badge');
+    badge.textContent = enAttente.length ? String(enAttente.length) : '';
+    badge.hidden = !enAttente.length;
+    var box = $('props-attente'); box.textContent = '';
+    if (!enAttente.length) box.appendChild(el('p', 'vide', 'Aucune proposition en attente. Posez une question à l’assistant ou touchez la bulle d’un élément pour proposer un changement.'));
+    enAttente.forEach(function (p) { box.appendChild(carteProposition(p, true)); });
+    var hist = $('props-historique'); hist.textContent = '';
+    PROPS.filter(function (p) { return p.statut !== 'en_attente'; }).slice(-15).reverse().forEach(function (p) { hist.appendChild(carteProposition(p, false)); });
+    $('props-historique-titre').hidden = !hist.childNodes.length;
+  }
+
+  function carteProposition(p, actif) {
+    var c = el('article', 'prop ' + p.statut);
+    var etat = { en_attente: 'En attente', validee: 'Validée, en ligne', integree: 'Validée et reportée dans le tableau de bord', refusee: 'Refusée' + (p.refusePar ? ' par ' + p.refusePar : '') }[p.statut];
+    add(c, add(el('div', 'prop-top'), el('h3', null, p.titre), el('span', 'pill ' + (p.statut === 'refusee' ? 'warn' : (p.statut === 'en_attente' ? 'soon' : 'ok')), etat)));
+    if (p.resume) c.appendChild(el('p', 'prop-resume', p.resume));
+    var ul = el('ul', 'prop-changes');
+    p.changements.forEach(function (ch) { ul.appendChild(el('li', null, decrire(ch))); });
+    c.appendChild(ul);
+    if (actif) { var ctrl = controleNuits(p); if (ctrl) c.appendChild(ctrl); }
+    c.appendChild(el('p', 'prop-meta', 'Proposée le ' + fmtIso(p.creeLe.slice(0, 10)) + (p.auteur ? ' par ' + p.auteur : '')));
+    if (!actif) return c;
+    var zone = el('div', 'prop-actions');
+    VALIDEURS.forEach(function (v) {
+      if (p.validations[v.id]) { zone.appendChild(el('span', 'pill ok', 'Validé par ' + v.nom)); return; }
+      var b = el('button', 'btn', 'Valider (' + v.nom + ')');
+      b.type = 'button';
+      b.addEventListener('click', function () { demanderCode(c, p, v, 'valider'); });
+      zone.appendChild(b);
+    });
+    var r = el('button', 'btn ghost', 'Refuser');
+    r.type = 'button';
+    r.addEventListener('click', function () { demanderCode(c, p, null, 'refuser'); });
+    zone.appendChild(r);
+    c.appendChild(zone);
+    return c;
+  }
+
+  function demanderCode(carte, p, v, action) {
+    var ancien = carte.querySelector('.code-form');
+    if (ancien) ancien.remove();
+    var f = el('form', 'code-form');
+    var choix = null;
+    if (!v) {
+      choix = el('select');
+      VALIDEURS.forEach(function (x) { var o = el('option', null, x.nom); o.value = x.id; choix.appendChild(o); });
+      f.appendChild(choix);
+    }
+    var qui = function () { return v || VALIDEURS.filter(function (x) { return x.id === choix.value; })[0]; };
+    var cle = function () { return 'voyage-quebec-2027-code-' + qui().id; };
+    var inp = el('input'); inp.type = 'password'; inp.inputMode = 'numeric'; inp.autocomplete = 'off'; inp.placeholder = 'Code personnel';
+    inp.setAttribute('aria-label', 'Code personnel');
+    try { inp.value = localStorage.getItem(cle()) || ''; } catch (e) { /* ignoré */ }
+    if (choix) choix.addEventListener('change', function () { try { inp.value = localStorage.getItem(cle()) || ''; } catch (e) { /* ignoré */ } });
+    var ok = el('button', 'btn', action === 'valider' ? 'Confirmer ma validation' : 'Confirmer le refus'); ok.type = 'submit';
+    var msg = el('p', 'err');
+    add(f, inp, ok, msg);
+    f.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      ok.disabled = true;
+      var personne = qui();
+      api('/api/propositions', { action: action, id: p.id, qui: personne.id, code: inp.value }).then(function () {
+        try { localStorage.setItem(cle(), inp.value); } catch (e) { /* ignoré */ }
+        return chargerPropositions();
+      }).catch(function (e) { msg.textContent = e.message; ok.disabled = false; });
+    });
+    carte.appendChild(f);
+    inp.focus();
+  }
+
+  /* ---------- Assistant (bulle de chat) ---------- */
+  var CONV = [], A_PROPOS = null;
+
+  function carnetCompact() {
+    var d = DATA;
+    return {
+      maj: d.maj, enBref: d.bref,
+      planning: (d.planning || []).map(function (l) { return { id: l.id, dates: l.dates, nights: l.nights, etape: l.etape, hebergement: l.hebergement, repas: l.repas, note: l.note }; }),
+      checklist: (d.checklist || []).map(function (t) { return { id: t.id, cat: t.cat, label: t.label, detail: t.detail, deadlineDate: t.deadlineDate, deadlineLabel: t.deadlineLabel, urgent: !!t.urgent, fait: estFait(t.id) }; }),
+      prix: (d.prix || []).map(function (p) { return { poste: p.poste, option: p.option, prix: p.prix, releve: p.date, evolution: p.evol }; }),
+      vigilance: d.vigilance, decisions: (d.decisions || []).map(function (x) { return x.date + ' : ' + x.texte; }),
+      aEmporter: (d.pack || []).map(function (x) { return x.label; })
+    };
+  }
+  function idsConnus() {
+    return { planning: (DATA.planning || []).map(function (x) { return x.id; }), checklist: (DATA.checklist || []).map(function (x) { return x.id; }) };
+  }
+
+  function ouvrirChat(aPropos) {
+    A_PROPOS = aPropos || null;
+    $('chat').hidden = false;
+    $('chat-fab').hidden = true;
+    var ctx = $('chat-ctx');
+    ctx.hidden = !A_PROPOS;
+    $('chat-ctx-txt').textContent = A_PROPOS ? 'À propos de : ' + A_PROPOS : '';
+    if (!CONV.length && !$('chat-log').childNodes.length) bulle('assistant', 'Bonjour ! Posez une question sur le voyage, ou demandez un changement : je prépare une proposition que vous validerez tous les deux.');
+    $('chat-input').focus();
+  }
+  function fermerChat() { $('chat').hidden = true; $('chat-fab').hidden = false; }
+
+  function bulle(role, texte) {
+    var b = el('div', 'msg ' + role, texte);
+    $('chat-log').appendChild(b);
+    $('chat-log').scrollTop = $('chat-log').scrollHeight;
+    return b;
+  }
+
+  function envoyer(ev) {
+    ev.preventDefault();
+    var t = $('chat-input').value.trim();
+    if (!t) return;
+    $('chat-input').value = '';
+    bulle('user', t);
+    CONV.push({ role: 'user', content: t });
+    var attente = bulle('assistant attente', 'Je réfléchis…');
+    $('chat-send').disabled = true;
+    api('/api/chat', { messages: CONV, carnet: carnetCompact(), ids: idsConnus(), aPropos: A_PROPOS }).then(function (j) {
+      attente.remove();
+      bulle('assistant', j.reponse || '…');
+      CONV.push({ role: 'assistant', content: j.reponse || '' });
+      if (j.proposition) carteBrouillon(j.proposition);
+    }).catch(function (e) {
+      attente.remove();
+      bulle('assistant erreur', e.message);
+      CONV.pop();
+    }).then(function () { $('chat-send').disabled = false; });
+  }
+
+  /* Contrôle du total des nuits après une proposition */
+  function totalNuits(d) { return (d.planning || []).reduce(function (s, l) { return s + (parseInt(l.nights, 10) || 0); }, 0); }
+  function controleNuits(prop) {
+    var avant = totalNuits(DATA), apres;
+    try { apres = totalNuits(appliquer(DATA, [{ changements: prop.changements, titre: prop.titre, validations: {} }])); } catch (e) { return null; }
+    if (apres === avant) return el('p', 'prop-ok', 'Total : ' + apres + ' nuits, inchangé.');
+    return el('p', 'prop-alerte', 'Attention : le total passe de ' + avant + ' à ' + apres + ' nuits. Demandez à l’assistant de corriger avant de soumettre.');
+  }
+
+  function carteBrouillon(prop) {
+    var c = el('div', 'msg draft');
+    add(c, el('b', null, prop.titre), prop.resume ? el('p', null, prop.resume) : null);
+    var ul = el('ul');
+    prop.changements.forEach(function (ch) { ul.appendChild(el('li', null, decrire(ch))); });
+    c.appendChild(ul);
+    var ctrl = controleNuits(prop); if (ctrl) c.appendChild(ctrl);
+    var b = el('button', 'btn', 'Soumettre à la validation');
+    b.type = 'button';
+    b.addEventListener('click', function () {
+      b.disabled = true; b.textContent = 'Envoi…';
+      api('/api/propositions', { action: 'creer', proposition: prop, ids: idsConnus() }).then(function () {
+        b.textContent = 'Envoyée';
+        bulle('assistant', 'Proposition envoyée. Elle s’appliquera au carnet dès que ' + VALIDEURS.map(function (v) { return v.nom; }).join(' et ') + ' l’auront validée dans l’onglet Propositions.');
+        chargerPropositions();
+      }).catch(function (e) { b.disabled = false; b.textContent = 'Soumettre à la validation'; bulle('assistant erreur', e.message); });
+    });
+    c.appendChild(b);
+    $('chat-log').appendChild(c);
+    $('chat-log').scrollTop = $('chat-log').scrollHeight;
+  }
+
+  /* Bulles « commenter » sur les éléments du carnet */
+  function bouton(label) {
+    var b = el('button', 'comment');
+    b.type = 'button';
+    b.setAttribute('aria-label', 'Commenter : ' + label);
+    b.title = 'Commenter cet élément';
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+    b.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); ouvrirChat(label); });
+    return b;
+  }
+  function ajouterCommentaires() {
+    var cibles = [
+      ['#now li', function (n) { return txt(n.querySelector('.what')); }],
+      ['.leg', function (n) { return 'Étape ' + txt(n.querySelector('h3')) + ' (' + txt(n.querySelector('.when')) + ')'; }],
+      ['.price', function (n) { return 'Prix ' + txt(n.querySelector('.poste')) + ' : ' + txt(n.querySelector('.opt')); }],
+      ['.task', function (n) { return 'Tâche : ' + txt(n.querySelector('.lbl')); }],
+      ['#watch li', function (n) { return 'Vigilance : ' + txt(n).slice(0, 160); }],
+      ['#decisions li', function (n) { return 'Décision : ' + txt(n).slice(0, 160); }]
+    ];
+    cibles.forEach(function (c) {
+      document.querySelectorAll(c[0]).forEach(function (n) {
+        if (n.querySelector(':scope > .comment')) return;
+        n.classList.add('commentable');
+        n.appendChild(bouton(c[1](n)));
+      });
+    });
+  }
+
+  $('chat-fab').addEventListener('click', function () { ouvrirChat(null); });
+  $('chat-close').addEventListener('click', fermerChat);
+  $('chat-ctx-x').addEventListener('click', function () { A_PROPOS = null; $('chat-ctx').hidden = true; });
+  $('chat-form').addEventListener('submit', envoyer);
+  $('chat-input').addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); $('chat-form').requestSubmit(); }
+  });
 
   /* ---------- Déchiffrement ---------- */
   function b64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
@@ -407,6 +707,7 @@
     err.textContent = ''; btn.disabled = true; btn.textContent = 'Ouverture…';
     return packPromise.then(function (pack) {
       return dechiffrer(pack, pwd).then(function (html) {
+        MDP = pwd;
         try { if (memoriser) localStorage.setItem(KEY_PWD, pwd); else localStorage.removeItem(KEY_PWD); } catch (e) { /* ignoré */ }
         demarrer(html);
       });
