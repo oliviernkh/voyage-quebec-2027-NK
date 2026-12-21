@@ -2,156 +2,367 @@
   'use strict';
 
   var DEPART = new Date(2027, 6, 19);
+  var KEY_PWD = 'voyage-quebec-2027-mdp';
+  var KEY_DONE = 'voyage-quebec-2027-fait';
+  var COULEURS = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)', 'var(--c7)'];
 
-  // Source : §2bis « Tableau des échéances » de content/suivi.md.
-  var ECHEANCES = [
-    { titre: 'Hébergements Sépaq (Bic, Fjord-du-Saguenay) : vérifier soi-même sur sepaq.com', date: null, urgent: true, confiance: 'preuve directe (réservables depuis le 18/04/2026)' },
-    { titre: 'Vérifier la validité des passeports des enfants (avant l’AVE)', date: null, urgent: true, confiance: 'preuve directe' },
-    { titre: 'Réserver le véhicule chez un loueur classique', date: new Date(2027, 0, 31), confiance: 'estimation d’expert' },
-    { titre: 'Réserver les hébergements (Victoriaville, Charlevoix, Percé, dernière nuit)', date: new Date(2027, 1, 28), confiance: 'estimation d’expert' },
-    { titre: 'Déposer un éventuel renouvellement de passeport', date: new Date(2027, 3, 30), confiance: 'estimation d’expert' },
-    { titre: 'Vaccins de routine à jour (J-60)', date: new Date(2027, 4, 20), confiance: 'estimation d’expert' },
-    { titre: 'Notifier la banque, ordonnances en cabine (J-7)', date: new Date(2027, 6, 12), confiance: 'estimation d’expert' }
-  ];
-
-  function today() {
-    var d = new Date();
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  }
-  function joursAvant(date) {
-    return Math.round((date - today()) / 86400000);
-  }
-  function fmt(d) {
-    return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-  }
+  /* ---------- Outils ---------- */
+  function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
     if (text != null) e.textContent = text;
     return e;
   }
+  function add(parent) {
+    for (var i = 1; i < arguments.length; i++) if (arguments[i]) parent.appendChild(arguments[i]);
+    return parent;
+  }
+  function txt(node) { return node ? node.textContent.replace(/\s+/g, ' ').trim() : ''; }
+  function lines(node) {
+    if (!node) return '';
+    var c = node.cloneNode(true);
+    c.querySelectorAll('br').forEach(function (b) { b.replaceWith('\n'); });
+    return c.textContent.split('\n').map(function (s) { return s.replace(/\s+/g, ' ').trim(); }).filter(Boolean).join('\n');
+  }
+  function safeUrl(u) { return /^https?:\/\//i.test(u || '') ? u : null; }
+  function link(url, label) {
+    var a = el('a', null, label);
+    a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    return a;
+  }
+  function today() { var d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function daysTo(iso) {
+    var p = iso.split('-');
+    return Math.round((new Date(+p[0], +p[1] - 1, +p[2]) - today()) / 86400000);
+  }
+  function fmtIso(iso) { var p = iso.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+  function tagClass(node) {
+    if (!node) return 'muted';
+    if (node.classList.contains('warn')) return 'warn';
+    if (node.classList.contains('ok')) return 'ok';
+    return 'muted';
+  }
+  function safely(fn) { try { fn(); } catch (e) { console.error(e); } }
 
-  // Compte à rebours
-  var j = joursAvant(DEPART);
-  document.getElementById('j-depart').textContent =
-    j > 1 ? 'J-' + j : (j === 1 ? 'Demain' : (j === 0 ? 'Aujourd’hui' : 'Parti !'));
-
-  // Échéances
-  var ul = document.getElementById('deadlines');
-  ECHEANCES.forEach(function (e) {
-    var li = el('li');
-    var badge;
-    if (e.urgent) {
-      badge = el('span', 'badge urgent', 'Urgent');
-    } else {
-      var n = joursAvant(e.date);
-      var cls = n < 0 ? 'past' : (n <= 30 ? 'urgent' : (n <= 60 ? 'soon' : 'ok'));
-      badge = el('span', 'badge ' + cls, n < 0 ? 'Dépassée' : 'J-' + n);
-    }
-    li.appendChild(badge);
-    var txt = el('div', 'dl-text');
-    txt.appendChild(el('div', 'dl-title', e.titre));
-    txt.appendChild(el('div', 'dl-meta', (e.date ? fmt(e.date) + ' · ' : 'sans date fixe · ') + e.confiance));
-    li.appendChild(txt);
-    ul.appendChild(li);
-  });
-
-  // Document de suivi
-  function slug(s, used) {
-    var base = s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'section';
-    var id = base, i = 2;
-    while (used[id]) id = base + '-' + (i++);
-    used[id] = true;
-    return id;
+  /* ---------- Lecture du tableau de bord ---------- */
+  function extraireTableau(script, nom) {
+    var m = script.match(new RegExp('var ' + nom + '\\s*=\\s*(\\[[\\s\\S]*?\\n\\s*\\]);'));
+    return m ? JSON.parse(m[1]) : [];
+  }
+  function extrairePenseBete(script) {
+    var m = script.match(/var PENSEBETE\s*=\s*\[([\s\S]*?)\];/);
+    if (!m) return [];
+    var out = [], re = /\{\s*id\s*:\s*"([^"]+)"[^}]*?label\s*:\s*"([^"]*)"/g, r;
+    while ((r = re.exec(m[1]))) out.push({ id: r[1], label: r[2] });
+    return out;
+  }
+  function sectionParTitre(doc, debut) {
+    var found = null;
+    doc.querySelectorAll('section').forEach(function (s) {
+      var h = s.querySelector('h2');
+      if (!found && h && txt(h).indexOf(debut) === 0) found = s;
+    });
+    return found;
   }
 
-  // Déchiffrement du suivi (AES-256-GCM, clé PBKDF2-SHA256)
-  var KEY_STORE = 'voyage-quebec-2027-mdp';
-  function b64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+  function lire(html) {
+    var doc = new DOMParser().parseFromString(html, 'text/html');
+    var script = Array.prototype.map.call(doc.querySelectorAll('script'), function (s) { return s.textContent; }).join('\n');
+    var d = { maj: txt(doc.getElementById('maj')), prochain: txt(doc.getElementById('prochain')) };
 
+    safely(function () { d.planning = extraireTableau(script, 'PLANNING').sort(function (a, b) { return a.order - b.order; }); });
+    safely(function () { d.checklist = extraireTableau(script, 'CHECKLIST'); });
+    safely(function () { d.pack = extrairePenseBete(script); });
+
+    safely(function () {
+      var s = sectionParTitre(doc, 'Repères de prix');
+      d.prix = Array.prototype.map.call(s.querySelectorAll('tbody tr'), function (tr) {
+        var td = tr.querySelectorAll('td'), opt = td[1].cloneNode(true), ev = opt.querySelector('.evol');
+        if (ev) ev.remove();
+        return { poste: txt(td[0]), option: txt(opt), evol: txt(td[1].querySelector('.evol')), prix: lines(td[2]), best: td[2].classList.contains('best'), date: txt(td[3]) };
+      });
+    });
+
+    safely(function () {
+      var v = doc.getElementById('veille');
+      d.bref = txt(v.querySelector('.section-note'));
+      d.histo = [['veille-vols', 'Vols Paris ↔ Québec'], ['veille-vehicule', 'Véhicule à Québec'], ['veille-hebergement', 'Hébergements']].map(function (p) {
+        var tb = doc.getElementById(p[0]);
+        var titre = tb && tb.closest('.price-table-wrap') && tb.closest('.price-table-wrap').previousElementSibling;
+        return {
+          titre: titre && titre.tagName === 'H3' ? txt(titre) : p[1],
+          lignes: tb ? Array.prototype.map.call(tb.querySelectorAll('tr'), function (tr) {
+            var td = tr.querySelectorAll('td'), t = td[3] && td[3].querySelector('.tag');
+            return { date: txt(td[0]), offre: txt(td[1]), prix: lines(td[2]), tag: txt(t), cls: tagClass(t) };
+          }) : []
+        };
+      });
+    });
+
+    safely(function () {
+      d.decisions = Array.prototype.map.call(doc.querySelectorAll('.decision'), function (x) {
+        var spans = x.querySelectorAll('span');
+        return { date: txt(x.querySelector('.d-date')), texte: txt(spans[spans.length - 1]) };
+      });
+    });
+
+    safely(function () {
+      var s = sectionParTitre(doc, 'Points de vigilance');
+      d.vigilance = Array.prototype.map.call(s.querySelectorAll('li'), function (li) {
+        var b = li.querySelector('strong'), titre = txt(b);
+        var reste = txt(li);
+        if (titre && reste.indexOf(titre) === 0) reste = reste.slice(titre.length).replace(/^\s*[:—-]?\s*/, '');
+        return { titre: titre.replace(/\s*:\s*$/, ''), texte: reste };
+      });
+    });
+    return d;
+  }
+
+  /* ---------- Affichage ---------- */
+  function nomCourt(etape) {
+    return etape.split(/\s[(/]|,/)[0].replace(/^Retour via le /, '').replace(/^Traversée vers la /, 'Traversée, ').trim();
+  }
+
+  function rendreEnTete(d) {
+    var j = Math.round((DEPART - today()) / 86400000);
+    $('count-num').textContent = j > 0 ? j : '';
+    $('count-txt').textContent = j > 1 ? 'jours avant le départ' : (j === 1 ? 'jour avant le départ' : (j === 0 ? 'C’est le jour du départ' : 'Bon voyage'));
+    $('maj-line').textContent = 'Carnet mis à jour le ' + (d.maj || '—') + (d.prochain ? ', prochain point complet vers le ' + d.prochain : '');
+    var rb = $('ribbon');
+    rb.textContent = '';
+    (d.planning || []).forEach(function (leg, i) {
+      var li = el('li');
+      li.style.flex = String(leg.nights || 1);
+      var bar = el('span', 'bar');
+      bar.style.background = COULEURS[i % COULEURS.length];
+      bar.style.setProperty('--i', i);
+      var lbl = el('span', 'lbl');
+      add(lbl, el('b', null, nomCourt(leg.etape)), document.createTextNode(leg.nights + (leg.nights > 1 ? ' nuits' : ' nuit')));
+      li.title = leg.etape + ' (' + leg.dates + ')';
+      add(rb, add(li, bar, lbl));
+    });
+  }
+
+  function rendreMaintenant(d) {
+    var ul = $('now');
+    ul.textContent = '';
+    var items = (d.checklist || []).map(function (it) {
+      var n = it.urgent ? -1 : (it.deadlineDate ? daysTo(it.deadlineDate) : null);
+      return { it: it, n: n };
+    }).filter(function (x) { return x.n !== null && x.n <= 90 && !estFait(x.it.id); })
+      .sort(function (a, b) { return a.n - b.n; });
+    items.forEach(function (x) {
+      var it = x.it, li = el('li', x.n > 60 ? 'soon' : '');
+      var when = el('div', 'when', it.urgent ? 'Vite' : (x.n < 0 ? 'Passé' : 'J-' + x.n));
+      when.appendChild(el('small', null, it.urgent ? 'sans attendre' : fmtIso(it.deadlineDate)));
+      var how = el('div', 'how', it.deadlineLabel || '');
+      var u = safeUrl(it.url);
+      if (u) { how.appendChild(document.createTextNode(' ')); how.appendChild(link(u, 'Voir le site')); }
+      add(ul, add(li, when, el('div', 'what', it.label), how));
+    });
+    if (!items.length) ul.appendChild(el('li', 'soon', 'Rien d’urgent pour le moment.'));
+    $('brief').textContent = d.bref || '';
+
+    var w = $('watch');
+    w.textContent = '';
+    (d.vigilance || []).forEach(function (v) {
+      var li = el('li');
+      if (v.titre) { li.appendChild(el('b', null, v.titre + ' : ')); }
+      li.appendChild(document.createTextNode(v.texte));
+      w.appendChild(li);
+    });
+  }
+
+  function rendreItineraire(d) {
+    var ol = $('legs');
+    ol.textContent = '';
+    var LABEL = { ok: 'Cuisine', warn: 'Restaurant à repérer', muted: 'À vérifier' };
+    (d.planning || []).forEach(function (leg, i) {
+      var li = el('li', 'leg');
+      li.style.setProperty('--c', COULEURS[i % COULEURS.length]);
+      var body = el('div', 'body');
+      var top = add(el('div', 'top'), el('h3', null, leg.etape), el('span', 'when', leg.dates + ', ' + leg.nights + (leg.nights > 1 ? ' nuits' : ' nuit')),
+        el('span', 'pill ' + (leg.status === 'confirme' ? 'ok' : 'muted'), leg.status === 'confirme' ? 'Confirmé' : 'Brouillon'));
+      var dl = el('dl');
+      var heb = el('dd', null, leg.hebergement + ' ');
+      var u = safeUrl(leg.url);
+      if (u) heb.appendChild(link(u, 'Voir le site'));
+      var rep = el('dd', null, leg.repas + ' ');
+      var mr = LABEL[leg.mealRisk] ? leg.mealRisk : 'muted';
+      rep.appendChild(el('span', 'pill ' + mr, LABEL[mr]));
+      add(dl, el('dt', null, 'Où dormir'), heb, el('dt', null, 'Repas'), rep);
+      add(body, top, dl, leg.note ? el('p', 'note', leg.note) : null);
+      add(ol, add(li, el('div', 'stripe'), body));
+    });
+  }
+
+  function rendrePrix(d) {
+    var box = $('prices');
+    box.textContent = '';
+    (d.prix || []).forEach(function (p) {
+      var c = el('article', 'price' + (p.best ? ' best' : ''));
+      var amount = el('div', 'amount');
+      p.prix.split('\n').forEach(function (l, i) { if (i) amount.appendChild(el('br')); amount.appendChild(document.createTextNode(l)); });
+      add(c, el('div', 'poste', p.poste), amount, el('div', 'opt', p.option), p.evol ? el('div', 'evol', p.evol) : null, el('div', 'date', 'Relevé du ' + p.date));
+      box.appendChild(c);
+    });
+    var h = $('history');
+    h.textContent = '';
+    (d.histo || []).forEach(function (g, gi) {
+      var det = el('details', 'hist');
+      if (gi === 0) det.open = true;
+      det.appendChild(el('summary', null, g.titre + ' (' + g.lignes.length + ' relevés)'));
+      var ol = el('ol');
+      g.lignes.slice().reverse().forEach(function (l) {
+        var li = el('li');
+        add(li, el('span', 'd', l.date), el('span', 'o', l.offre), el('span', 'p', l.prix.replace(/\n/g, ' · ')),
+          add(el('span', 't'), el('span', 'pill ' + l.cls, l.tag)));
+        ol.appendChild(li);
+      });
+      add(h, add(det, ol));
+    });
+  }
+
+  /* Cases cochées, gardées sur l'appareil */
+  var fait = {};
+  try { fait = JSON.parse(localStorage.getItem(KEY_DONE) || '{}') || {}; } catch (e) { fait = {}; }
+  function estFait(id) { return !!fait[id]; }
+  function marquer(id, v) {
+    if (v) fait[id] = 1; else delete fait[id];
+    try { localStorage.setItem(KEY_DONE, JSON.stringify(fait)); } catch (e) { /* ignoré */ }
+  }
+
+  function rendreAFaire(d) {
+    var box = $('checklist');
+    box.textContent = '';
+    var cats = [], par = {};
+    (d.checklist || []).forEach(function (it) {
+      if (!par[it.cat]) { par[it.cat] = []; cats.push(it.cat); }
+      par[it.cat].push(it);
+    });
+    cats.forEach(function (cat) {
+      var list = par[cat].sort(function (a, b) { return a.order - b.order; });
+      var wrap = el('div', 'cat');
+      var meter = el('div', 'meter'), bar = el('span'), fill = el('i'), count = el('b');
+      add(meter, add(bar, fill), count);
+      function maj() {
+        var n = list.filter(function (it) { return estFait(it.id); }).length;
+        count.textContent = n + ' / ' + list.length;
+        fill.style.width = (100 * n / list.length) + '%';
+      }
+      add(wrap, add(el('div', 'cat-head'), el('h3', null, cat), meter));
+      list.forEach(function (it) {
+        var row = el('label', 'task' + (estFait(it.id) ? ' done' : ''));
+        var cb = el('input'); cb.type = 'checkbox'; cb.checked = estFait(it.id);
+        cb.addEventListener('change', function () {
+          marquer(it.id, cb.checked);
+          row.classList.toggle('done', cb.checked);
+          maj(); rendreMaintenant(DATA);
+        });
+        var lbl = el('span', 'lbl', it.label + ' ');
+        var pill = pastille(it);
+        if (pill) lbl.appendChild(pill);
+        var sub = el('span', 'sub');
+        var parts = [it.detail, it.deadlineLabel].filter(Boolean).join(' ');
+        sub.textContent = parts;
+        var u = safeUrl(it.url);
+        if (u) { sub.appendChild(document.createTextNode(' ')); sub.appendChild(link(u, 'Voir le site')); }
+        add(wrap, add(row, cb, lbl, sub));
+      });
+      maj();
+      box.appendChild(wrap);
+    });
+
+    var pk = $('pack');
+    pk.textContent = '';
+    (d.pack || []).forEach(function (it) {
+      var lab = el('label'), cb = el('input'), sp = el('span', estFait(it.id) ? 'done' : '', it.label);
+      cb.type = 'checkbox'; cb.checked = estFait(it.id);
+      cb.addEventListener('change', function () { marquer(it.id, cb.checked); sp.className = cb.checked ? 'done' : ''; });
+      add(pk, add(el('li'), add(lab, cb, sp)));
+    });
+  }
+
+  function pastille(it) {
+    if (it.urgent) return el('span', 'pill warn', 'Maintenant');
+    if (!it.deadlineDate) return null;
+    var n = daysTo(it.deadlineDate);
+    if (n < 0) return el('span', 'pill warn', 'Dépassé');
+    if (n <= 60) return el('span', 'pill warn', 'J-' + n);
+    if (n <= 150) return el('span', 'pill soon', 'J-' + n);
+    return el('span', 'pill muted', 'J-' + n);
+  }
+
+  function rendreJournal(d) {
+    var ol = $('decisions');
+    ol.textContent = '';
+    (d.decisions || []).slice().reverse().forEach(function (x) {
+      add(ol, add(el('li'), el('div', 'd', x.date), el('div', null, x.texte)));
+    });
+  }
+
+  /* Onglets */
+  var TABS = ['essentiel', 'itineraire', 'prix', 'a-faire', 'journal'];
+  function montrerOnglet() {
+    var t = location.hash.slice(1);
+    if (TABS.indexOf(t) < 0) t = 'essentiel';
+    TABS.forEach(function (n) { $('tab-' + n).hidden = n !== t; });
+    document.querySelectorAll('.tabs a').forEach(function (a) {
+      if (a.dataset.tab === t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+  }
+  window.addEventListener('hashchange', function () { montrerOnglet(); window.scrollTo({ top: document.querySelector('.tabs').offsetTop }); });
+
+  var DATA = {};
+  function demarrer(html) {
+    DATA = lire(html);
+    [rendreEnTete, rendreMaintenant, rendreItineraire, rendrePrix, rendreAFaire, rendreJournal].forEach(function (f) { safely(function () { f(DATA); }); });
+    montrerOnglet();
+    $('lock').hidden = true;
+    $('app').hidden = false;
+  }
+
+  /* ---------- Déchiffrement ---------- */
+  function b64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
   function dechiffrer(pack, pwd) {
-    var enc = new TextEncoder();
-    return crypto.subtle.importKey('raw', enc.encode(pwd), 'PBKDF2', false, ['deriveKey'])
+    return crypto.subtle.importKey('raw', new TextEncoder().encode(pwd), 'PBKDF2', false, ['deriveKey'])
       .then(function (base) {
-        return crypto.subtle.deriveKey(
-          { name: 'PBKDF2', hash: 'SHA-256', salt: b64(pack.salt), iterations: pack.iter },
+        return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(pack.salt), iterations: pack.iter },
           base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
       })
-      .then(function (key) {
-        return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(pack.iv) }, key, b64(pack.data));
-      })
+      .then(function (key) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(pack.iv) }, key, b64(pack.data)); })
       .then(function (buf) { return new TextDecoder().decode(buf); });
   }
-
-  function afficher(md, pack) {
-    var doc = document.getElementById('doc');
-    doc.innerHTML = marked.parse(md, { gfm: true });
-    doc.querySelectorAll('table').forEach(function (t) {
-      var w = el('div', 'table-wrap');
-      t.parentNode.insertBefore(w, t);
-      w.appendChild(t);
-    });
-    var used = {}, toc = document.getElementById('toc');
-    toc.textContent = '';
-    doc.querySelectorAll('h1, h2, h3').forEach(function (h) {
-      h.id = slug(h.textContent, used);
-      if (h.tagName === 'H2') {
-        var li = el('li'), a = el('a', null, h.textContent);
-        a.href = '#' + h.id;
-        li.appendChild(a);
-        toc.appendChild(li);
-      }
-    });
-    if (pack.maj) document.getElementById('lastmod').textContent = fmt(new Date(pack.maj));
-    document.getElementById('lock').hidden = true;
-    document.getElementById('main').hidden = false;
-    document.getElementById('foot').hidden = false;
-    if (location.hash) {
-      var t = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-      if (t) t.scrollIntoView();
-    }
-  }
-
-  var packPromise = fetch('/content/suivi.enc.json', { cache: 'no-cache' })
+  var packPromise = fetch('/content/dashboard.enc.json', { cache: 'no-cache' })
     .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
 
   function essayer(pwd, memoriser) {
-    var err = document.getElementById('lock-err');
-    var btn = document.getElementById('unlock');
-    err.textContent = '';
-    btn.disabled = true;
-    btn.textContent = 'Ouverture…';
-    return packPromise
-      .then(function (pack) {
-        return dechiffrer(pack, pwd).then(function (md) {
-          try {
-            if (memoriser) localStorage.setItem(KEY_STORE, pwd);
-            else localStorage.removeItem(KEY_STORE);
-          } catch (e) { /* stockage indisponible */ }
-          afficher(md, pack);
-        });
-      })
-      .catch(function (e) {
-        try { localStorage.removeItem(KEY_STORE); } catch (x) { /* ignoré */ }
-        err.textContent = (e && e.name === 'OperationError') ? 'Mot de passe incorrect.' : 'Chargement impossible (' + (e && e.message) + ').';
-      })
-      .then(function () { btn.disabled = false; btn.textContent = 'Ouvrir'; });
+    var err = $('lock-err'), btn = $('unlock');
+    err.textContent = ''; btn.disabled = true; btn.textContent = 'Ouverture…';
+    return packPromise.then(function (pack) {
+      return dechiffrer(pack, pwd).then(function (html) {
+        try { if (memoriser) localStorage.setItem(KEY_PWD, pwd); else localStorage.removeItem(KEY_PWD); } catch (e) { /* ignoré */ }
+        demarrer(html);
+      });
+    }).catch(function (e) {
+      try { localStorage.removeItem(KEY_PWD); } catch (x) { /* ignoré */ }
+      err.textContent = (e && e.name === 'OperationError') ? 'Mot de passe incorrect.' : 'Le carnet n’a pas pu être chargé. Vérifiez la connexion puis réessayez.';
+    }).then(function () { btn.disabled = false; btn.textContent = 'Ouvrir le carnet'; });
   }
 
-  document.getElementById('lock-form').addEventListener('submit', function (ev) {
+  $('lock-form').addEventListener('submit', function (ev) {
     ev.preventDefault();
-    essayer(document.getElementById('pwd').value, document.getElementById('remember').checked);
+    essayer($('pwd').value, $('remember').checked);
   });
-  document.getElementById('logout').addEventListener('click', function (ev) {
+  $('logout').addEventListener('click', function (ev) {
     ev.preventDefault();
-    try { localStorage.removeItem(KEY_STORE); } catch (e) { /* ignoré */ }
+    try { localStorage.removeItem(KEY_PWD); } catch (e) { /* ignoré */ }
     location.hash = '';
     location.reload();
   });
 
   var memo = null;
-  try { memo = localStorage.getItem(KEY_STORE); } catch (e) { /* ignoré */ }
-  if (memo) essayer(memo, true);
-  else document.getElementById('pwd').focus();
+  try { memo = localStorage.getItem(KEY_PWD); } catch (e) { /* ignoré */ }
+  if (memo) essayer(memo, true); else $('pwd').focus();
 })();

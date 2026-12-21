@@ -1,20 +1,16 @@
 # Voyage Québec – Été 2027
 
-Site statique de suivi de préparation du voyage, hébergé sur Vercel.
+Carnet de voyage en ligne (Vercel) : une présentation visuelle du tableau de bord tenu à jour chaque semaine par la tâche planifiée « Suivi Voyage Québec 2027 ».
 
-Le dépôt est public : le document de suivi n'y figure **que chiffré** (`content/suivi.enc.json`, AES-256-GCM, clé dérivée du mot de passe par PBKDF2-SHA256, 600 000 itérations). Le navigateur le déchiffre localement après saisie du mot de passe ; le mot de passe n'est stocké nulle part dans ce dépôt.
+Le dépôt est public : le tableau de bord n'y figure **que chiffré** (`content/dashboard.enc.json`, AES-256-GCM, clé dérivée du mot de passe par PBKDF2-SHA256, 600 000 itérations). Le navigateur le déchiffre et le met en forme localement après saisie du mot de passe.
 
-## Mettre à jour le suivi
+## Mise à jour (faite par la tâche planifiée)
 
 ```bash
-MOT_DE_PASSE='…' node scripts/chiffrer.mjs /chemin/vers/Suivi_Quebec_2027.md
-git add content/suivi.enc.json && git commit -m "Mise à jour du suivi" && git push
+MOT_DE_PASSE='…' node scripts/chiffrer.mjs /chemin/vers/index.html   # HTML de l'artefact
+git add content/dashboard.enc.json && git commit -m "Mise à jour du carnet" && git push
 ```
 
-Ne jamais ajouter le fichier Markdown en clair au dépôt (`content/suivi.md` est ignoré par git).
+Puis redéploiement Vercel (projet voyage-quebec-2027-nk) depuis la branche poussée.
 
-## Fichiers
-
-- `index.html`, `style.css`, `app.js` : page, compte à rebours, échéances (reprises du §2bis du suivi), écran de mot de passe.
-- `vendor/marked.umd.js` : [marked](https://github.com/markedjs/marked) (licence MIT, `vendor/LICENSE`), conversion Markdown → HTML dans le navigateur.
-- `scripts/chiffrer.mjs` : chiffrement du suivi (Node 18+).
+Le script refuse un fichier qui ne contient pas les repères attendus (`id="maj"`, `id="veille-vols"`, `var PLANNING`, `var CHECKLIST`). Ne jamais ajouter de fichier en clair au dépôt.

@@ -2,75 +2,92 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Voyage Québec – Été 2027</title>
+<meta name="theme-color" content="#0D3B5E">
+<title>Québec, été 2027</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header class="top">
-  <div class="wrap">
-    <h1>Voyage Québec <span>Été 2027</span></h1>
-    <p class="sub">Suivi de préparation</p>
-  </div>
-</header>
 
-<section class="wrap lock" id="lock">
-  <form class="panel lock-box" id="lock-form" autocomplete="on">
-    <h2>Accès réservé</h2>
-    <p class="note">Saisissez le mot de passe du voyage.</p>
+<div class="lock" id="lock">
+  <form class="lock-box" id="lock-form" autocomplete="on">
+    <div class="lock-ribbon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <h1>Québec, été 2027</h1>
+    <p>Saisissez le mot de passe du voyage.</p>
     <input type="text" name="username" value="voyage" autocomplete="username" hidden>
-    <input type="password" id="pwd" autocomplete="current-password" required aria-label="Mot de passe">
-    <label class="remember"><input type="checkbox" id="remember" checked> Se souvenir sur cet appareil</label>
-    <button type="submit" id="unlock">Ouvrir</button>
+    <input type="password" id="pwd" autocomplete="current-password" required aria-label="Mot de passe" placeholder="Mot de passe">
+    <label class="remember"><input type="checkbox" id="remember" checked> Rester connecté sur cet appareil</label>
+    <button type="submit" id="unlock">Ouvrir le carnet</button>
     <p class="err" id="lock-err" role="alert"></p>
   </form>
-</section>
+</div>
 
-<main class="wrap" id="main" hidden>
-  <section class="cards" aria-label="En bref">
-    <div class="card big">
-      <div class="label">Départ</div>
-      <div class="value" id="j-depart">—</div>
-      <div class="hint">Paris CDG → Québec YQB · lun. 19/07/2027</div>
+<div id="app" hidden>
+  <header class="hero">
+    <div class="hero-in">
+      <p class="maj" id="maj-line"></p>
+      <h1>Québec, été 2027</h1>
+      <p class="count"><strong id="count-num">—</strong> <span id="count-txt">jours avant le départ</span></p>
+      <p class="dates">Départ de Paris le lundi 19 juillet, retour le 9 août. 21 nuits, 5 voyageurs.</p>
+      <ol class="ribbon" id="ribbon" aria-label="Les étapes du voyage"></ol>
     </div>
-    <div class="card">
-      <div class="label">Retour</div>
-      <div class="value small">09/08/2027</div>
-      <div class="hint">YQB → CDG, sans escale · 21 nuits</div>
-    </div>
-    <div class="card">
-      <div class="label">Budget</div>
-      <div class="value small">15 000 €</div>
-      <div class="hint">tout compris, 5 personnes</div>
-    </div>
-    <div class="card">
-      <div class="label">Contraintes</div>
-      <div class="value small">Sans gluten · piscine</div>
-      <div class="hint">cuisine équipée à chaque étape</div>
-    </div>
-  </section>
+  </header>
 
-  <section class="panel" aria-labelledby="h-ech">
-    <h2 id="h-ech">Échéances</h2>
-    <p class="note">Jours restants calculés à la date du jour. Sauf mention « preuve directe », ce sont des recommandations de prudence et non des dates limites officielles (voir §2bis du suivi).</p>
-    <ul class="deadlines" id="deadlines"></ul>
-  </section>
+  <nav class="tabs" aria-label="Rubriques">
+    <a href="#essentiel" data-tab="essentiel">L'essentiel</a>
+    <a href="#itineraire" data-tab="itineraire">Itinéraire</a>
+    <a href="#prix" data-tab="prix">Prix</a>
+    <a href="#a-faire" data-tab="a-faire">À faire</a>
+    <a href="#journal" data-tab="journal">Journal</a>
+  </nav>
 
-  <section class="doc-layout">
-    <nav class="toc" aria-label="Sommaire">
-      <div class="toc-head">Sommaire</div>
-      <ol id="toc"></ol>
-    </nav>
-    <article class="doc" id="doc"><p>Chargement du suivi…</p></article>
-  </section>
-</main>
+  <main class="main">
+    <section class="tab" id="tab-essentiel">
+      <h2>Maintenant</h2>
+      <ul class="now" id="now"></ul>
+      <div class="brief" id="brief"></div>
+      <h2>Points de vigilance</h2>
+      <ul class="watch" id="watch"></ul>
+    </section>
 
-<footer class="wrap foot" id="foot" hidden>
-  Suivi mis à jour le <span id="lastmod">—</span> · <a href="#" id="logout">Verrouiller</a>
-</footer>
+    <section class="tab" id="tab-itineraire" hidden>
+      <h2>Étape par étape</h2>
+      <p class="lede">Brouillon d'itinéraire, revu à chaque point complet.</p>
+      <ol class="legs" id="legs"></ol>
+    </section>
 
-<script src="/vendor/marked.umd.js"></script>
+    <section class="tab" id="tab-prix" hidden>
+      <h2>Repères de prix</h2>
+      <p class="lede">À reconfirmer avant toute réservation. Le vert signale la meilleure option connue.</p>
+      <div class="prices" id="prices"></div>
+      <h2>Évolution depuis septembre 2026</h2>
+      <div id="history"></div>
+    </section>
+
+    <section class="tab" id="tab-a-faire" hidden>
+      <h2>Avant le départ</h2>
+      <p class="lede">Les cases cochées sont gardées sur cet appareil.</p>
+      <div id="checklist"></div>
+      <h2>Dans la valise</h2>
+      <ul class="pack" id="pack"></ul>
+    </section>
+
+    <section class="tab" id="tab-journal" hidden>
+      <h2>Décisions prises</h2>
+      <ol class="timeline" id="decisions"></ol>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>Mis à jour automatiquement avec le suivi hebdomadaire.</span>
+    <a href="#" id="logout">Verrouiller</a>
+  </footer>
+</div>
+
 <script src="/app.js"></script>
 </body>
 </html>
