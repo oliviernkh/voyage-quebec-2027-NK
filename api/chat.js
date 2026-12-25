@@ -2,12 +2,15 @@
 import { autorise, nettoyerChangements } from './_commun.js';
 
 const MODELE = process.env.MISTRAL_MODEL || 'mistral-large-latest';
-const URL_API = (process.env.MISTRAL_API_URL || 'https://api.mistral.ai') + '/v1/chat/completions';
+const BASE_API = process.env.MISTRAL_API_URL || 'https://api.mistral.ai';
+const URL_API = BASE_API + '/v1/chat/completions';
+const URL_CONV = BASE_API + '/v1/conversations';
 
 const CONSIGNES = `Tu es l'assistant du carnet de voyage d'une famille au Québec pendant l'été 2027. Les contraintes du voyage (dates, budget, régime alimentaire, préférences) figurent dans les données du carnet.
 Tu réponds en français, brièvement, en phrases complètes, sans jargon.
 Règles strictes :
-- Tu t'appuies UNIQUEMENT sur les données du carnet fournies ci-dessous. Tu n'inventes jamais un prix, une disponibilité, un horaire, un numéro de téléphone ni une adresse. Si une information manque, dis-le et propose de l'ajouter comme point à vérifier.
+- Tu t'appuies d'abord sur les données du carnet fournies ci-dessous. Si la question demande une information absente du carnet ou susceptible d'avoir changé (horaires, tarifs, ouverture, météo, règles d'entrée, avis), utilise l'outil de recherche web s'il est disponible, et indique la source et sa date quand elle est connue. Tu n'inventes jamais un prix, une disponibilité, un horaire, un numéro de téléphone ni une adresse : si tu ne trouves pas, dis-le et propose de l'ajouter comme point à vérifier.
+- Une information trouvée sur le web n'est pas une réservation ni un prix garanti : présente-la comme « trouvée en ligne le <date du jour>, à confirmer ».
 - Tu ne réserves rien et tu ne contactes personne.
 - Quand l'utilisateur demande de changer quelque chose (étape, dates, hébergement, tâche, rappel, décision, point de vigilance, affaire à emporter), prépare une proposition. Elle ne sera appliquée qu'après validation par les deux parents : dis-le.
 - Si la demande est une simple question, "proposition" vaut null.
@@ -37,32 +40,80 @@ export default async function handler(req, res) {
   const aPropos = b.aPropos ? `\nL'utilisateur commente cet élément du carnet : ${String(b.aPropos).slice(0, 600)}` : '';
   const messages = [{ role: 'system', content: CONSIGNES + `\nAujourd'hui : ${new Date().toISOString().slice(0, 10)}.\nDonnées du carnet (JSON) :\n${contexte}${aPropos}` }, ...historique];
 
+  const systeme = messages[0].content;
+  let sortie, sources = [];
   try {
-    const r = await fetch(URL_API, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.MISTRAL_API_KEY },
-      body: JSON.stringify({ model: MODELE, messages, temperature: 0.2, max_tokens: 6000, response_format: { type: 'json_object' } }),
-      signal: AbortSignal.timeout(55000)
-    });
-    if (!r.ok) {
-      console.error('Mistral', r.status, await r.text());
-      return res.status(502).json({ erreur: r.status === 401 ? 'La clé Mistral est refusée.' : 'L’assistant ne répond pas pour le moment.' });
+    // 1) API Conversations de Mistral, avec l'outil de recherche web intégré (le modèle décide s'il cherche).
+    let resultat = await viaConversations(systeme, historique, true);
+    if (resultat.statut && resultat.statut >= 400 && resultat.statut !== 401) resultat = await viaConversations(systeme, historique, false);
+    // 2) Repli : API Chat Completions, sans recherche web.
+    if (resultat.statut) {
+      if (resultat.statut === 401) return res.status(502).json({ erreur: 'La clé Mistral est refusée.' });
+      resultat = await viaChat(messages);
+      if (resultat.statut) return res.status(502).json({ erreur: resultat.statut === 401 ? 'La clé Mistral est refusée.' : 'L’assistant ne répond pas pour le moment.' });
     }
-    const j = await r.json();
-    // Le contenu peut être une chaîne ou une liste de blocs (dont un bloc « thinking » à ignorer).
-    const brut = j.choices?.[0]?.message?.content;
-    const texte = typeof brut === 'string' ? brut
-      : Array.isArray(brut) ? brut.filter(c => c && c.type === 'text').map(c => c.text).join('') : '';
-    let sortie;
-    try { sortie = JSON.parse(texte); } catch { sortie = { reponse: texte, proposition: null }; }
+    sources = resultat.sources || [];
+    sortie = lireJson(resultat.texte);
     let proposition = null;
     if (sortie.proposition && typeof sortie.proposition === 'object') {
       const changements = nettoyerChangements(sortie.proposition.changements, b.ids);
       if (changements.length) proposition = { titre: String(sortie.proposition.titre || 'Proposition').slice(0, 140), resume: String(sortie.proposition.resume || '').slice(0, 800), changements };
     }
-    return res.json({ reponse: String(sortie.reponse || '').slice(0, 4000), proposition });
+    const reponse = String(sortie.reponse || '').slice(0, 4000);
+    return res.json({ reponse, proposition, sources: sources.slice(0, 6) });
   } catch (e) {
     console.error(e);
     return res.status(502).json({ erreur: 'L’assistant ne répond pas pour le moment.' });
   }
+}
+
+const ENTETES = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.MISTRAL_API_KEY });
+
+async function viaConversations(systeme, historique, json) {
+  const r = await fetch(URL_CONV, {
+    method: 'POST', headers: ENTETES(), signal: AbortSignal.timeout(50000),
+    body: JSON.stringify({
+      model: MODELE, store: false, instructions: systeme, inputs: historique,
+      tools: [{ type: 'web_search' }],
+      completion_args: Object.assign({ temperature: 0.2, max_tokens: 6000 }, json ? { response_format: { type: 'json_object' } } : {})
+    })
+  }).catch(e => { console.error('Conversations', e); return null; });
+  if (!r) return { statut: 504 };
+  if (!r.ok) { console.error('Conversations', r.status, (await r.text()).slice(0, 500)); return { statut: r.status }; }
+  const j = await r.json();
+  let texte = ''; const sources = []; const vues = new Set();
+  for (const sortie of j.outputs || []) {
+    if (sortie.type !== 'message.output') continue;
+    const contenu = sortie.content;
+    if (typeof contenu === 'string') { texte += contenu; continue; }
+    for (const c of contenu || []) {
+      if (c.type === 'text') texte += c.text;
+      else if (c.type === 'tool_reference' && c.url && /^https?:\/\//.test(c.url) && !vues.has(c.url)) {
+        vues.add(c.url); sources.push({ titre: String(c.title || c.url).slice(0, 140), url: String(c.url).slice(0, 500) });
+      }
+    }
+  }
+  return { texte, sources };
+}
+
+async function viaChat(messages) {
+  const r = await fetch(URL_API, {
+    method: 'POST', headers: ENTETES(), signal: AbortSignal.timeout(50000),
+    body: JSON.stringify({ model: MODELE, messages, temperature: 0.2, max_tokens: 6000, response_format: { type: 'json_object' } })
+  }).catch(e => { console.error('Chat', e); return null; });
+  if (!r) return { statut: 504 };
+  if (!r.ok) { console.error('Chat', r.status, (await r.text()).slice(0, 500)); return { statut: r.status }; }
+  const j = await r.json();
+  // Le contenu peut être une chaîne ou une liste de blocs (dont un bloc « thinking » à ignorer).
+  const brut = j.choices?.[0]?.message?.content;
+  const texte = typeof brut === 'string' ? brut : Array.isArray(brut) ? brut.filter(c => c && c.type === 'text').map(c => c.text).join('') : '';
+  return { texte, sources: [] };
+}
+
+// Extrait l'objet JSON de la réponse (même entouré de texte ou de balises de code).
+function lireJson(texte) {
+  try { return JSON.parse(texte); } catch { /* on cherche plus loin */ }
+  const debut = texte.indexOf('{'), fin = texte.lastIndexOf('}');
+  if (debut >= 0 && fin > debut) { try { return JSON.parse(texte.slice(debut, fin + 1)); } catch { /* texte libre */ } }
+  return { reponse: texte, proposition: null };
 }

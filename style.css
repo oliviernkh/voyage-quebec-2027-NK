@@ -218,3 +218,7 @@ details.hist summary{cursor:pointer;padding:14px 16px;font-family:var(--display)
 
 .prop-ok { color: var(--fjord, #12807F); font-weight: 600; margin: .4rem 0; }
 .prop-alerte { color: #fff; background: var(--erable, #C93A2A); border-radius: 8px; padding: .45rem .6rem; font-weight: 600; margin: .4rem 0; }
+
+.msg .sources-titre { margin: .5rem 0 .2rem; font-size: .82rem; font-weight: 600; opacity: .8; }
+.msg ul.sources { margin: 0; padding-left: 1.1rem; font-size: .85rem; }
+.msg ul.sources a { color: var(--fjord, #12807F); word-break: break-word; }

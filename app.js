@@ -607,11 +607,18 @@
     $('chat-input').value = '';
     bulle('user', t);
     CONV.push({ role: 'user', content: t });
-    var attente = bulle('assistant attente', 'Je réfléchis…');
+    var attente = bulle('assistant attente', 'Je réfléchis (et je cherche sur le web si besoin)…');
     $('chat-send').disabled = true;
     api('/api/chat', { messages: CONV, carnet: carnetCompact(), ids: idsConnus(), aPropos: A_PROPOS }).then(function (j) {
       attente.remove();
-      bulle('assistant', j.reponse || '…');
+      var rep = bulle('assistant', j.reponse || '…');
+      var srcs = (j.sources || []).filter(function (x) { return x && safeUrl(x.url); });
+      if (srcs.length) {
+        var ul = el('ul', 'sources');
+        srcs.forEach(function (x) { ul.appendChild(add(el('li'), link(x.url, x.titre || x.url))); });
+        add(rep, el('p', 'sources-titre', 'Sources trouvées sur le web (à vérifier) :'), ul);
+        $('chat-log').scrollTop = $('chat-log').scrollHeight;
+      }
       CONV.push({ role: 'assistant', content: j.reponse || '' });
       if (j.proposition) carteBrouillon(j.proposition);
     }).catch(function (e) {
