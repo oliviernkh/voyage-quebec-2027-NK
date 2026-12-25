@@ -63,7 +63,7 @@ export default async function handler(req, res) {
       if (changements.length) proposition = { titre: String(sortie.proposition.titre || 'Proposition').slice(0, 140), resume: String(sortie.proposition.resume || '').slice(0, 800), changements };
     }
     const reponse = String(sortie.reponse || '').slice(0, 4000);
-    return res.json({ reponse, proposition, sources: sources.slice(0, 6) });
+    return res.json({ reponse, proposition, sources: await sourcesJoignables(sources.slice(0, 6)) });
   } catch (e) {
     console.error(e);
     return res.status(502).json({ erreur: 'L’assistant ne répond pas pour le moment.' });
@@ -121,4 +121,16 @@ function lireJson(texte) {
   const debut = texte.indexOf('{'), fin = texte.lastIndexOf('}');
   if (debut >= 0 && fin > debut) { try { return JSON.parse(texte.slice(debut, fin + 1)); } catch { /* texte libre */ } }
   return { reponse: texte, proposition: null };
+}
+
+// Écarte les adresses inexistantes (domaine introuvable, page 404/410) : une source citée doit exister.
+async function sourcesJoignables(liste) {
+  const tests = await Promise.all(liste.map(async x => {
+    try {
+      const r = await fetch(x.url, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(4000), headers: { 'User-Agent': 'Mozilla/5.0 carnet-voyage' } });
+      try { await r.body?.cancel(); } catch { /* rien */ }
+      return r.status !== 404 && r.status !== 410;
+    } catch (e) { return e && e.name === 'TimeoutError'; }
+  }));
+  return liste.filter((x, i) => tests[i]);
 }
