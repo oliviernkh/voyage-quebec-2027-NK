@@ -2,6 +2,7 @@
 import { autorise, nettoyerChangements } from './_commun.js';
 
 const MODELE = process.env.MISTRAL_MODEL || 'mistral-large-latest';
+const MODELE_WEB = process.env.MISTRAL_MODEL_WEB || MODELE;
 const BASE_API = process.env.MISTRAL_API_URL || 'https://api.mistral.ai';
 const URL_API = BASE_API + '/v1/chat/completions';
 const URL_CONV = BASE_API + '/v1/conversations';
@@ -45,7 +46,6 @@ export default async function handler(req, res) {
   try {
     // 1) API Conversations de Mistral, avec l'outil de recherche web intégré (le modèle décide s'il cherche).
     let resultat = await viaConversations(systeme, historique, true);
-    if (resultat.statut && resultat.statut >= 400 && resultat.statut !== 401) resultat = await viaConversations(systeme, historique, false);
     // 2) Repli : API Chat Completions, sans recherche web.
     if (resultat.statut) {
       if (resultat.statut === 401) return res.status(502).json({ erreur: 'La clé Mistral est refusée.' });
@@ -71,9 +71,9 @@ const ENTETES = () => ({ 'Content-Type': 'application/json', Authorization: 'Bea
 
 async function viaConversations(systeme, historique, json) {
   const r = await fetch(URL_CONV, {
-    method: 'POST', headers: ENTETES(), signal: AbortSignal.timeout(50000),
+    method: 'POST', headers: ENTETES(), signal: AbortSignal.timeout(110000),
     body: JSON.stringify({
-      model: MODELE, store: false, instructions: systeme, inputs: historique,
+      model: MODELE_WEB, store: false, instructions: systeme, inputs: historique,
       tools: [{ type: 'web_search' }],
       completion_args: Object.assign({ temperature: 0.2, max_tokens: 6000 }, json ? { response_format: { type: 'json_object' } } : {})
     })
@@ -81,6 +81,7 @@ async function viaConversations(systeme, historique, json) {
   if (!r) return { statut: 504 };
   if (!r.ok) { console.error('Conversations', r.status, (await r.text()).slice(0, 500)); return { statut: r.status }; }
   const j = await r.json();
+  console.log('Conversations forme', JSON.stringify((j.outputs || []).map(o => ({ type: o.type, contenu: Array.isArray(o.content) ? o.content.map(c => c.type) : typeof o.content }))), JSON.stringify(j.usage || {}));
   let texte = ''; const sources = []; const vues = new Set();
   for (const sortie of j.outputs || []) {
     if (sortie.type !== 'message.output') continue;
