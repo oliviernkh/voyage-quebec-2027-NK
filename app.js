@@ -607,16 +607,54 @@
     return b;
   }
 
+  /* Pièce jointe : image réduite dans le navigateur, PDF ou texte, envoyée avec un seul message */
+  var PIECE = null;
+  function montrerPiece() {
+    $('chat-piece').hidden = !PIECE;
+    $('chat-piece-nom').textContent = PIECE ? '📎 ' + PIECE.nom : '';
+  }
+  function lireFichier(f) {
+    return new Promise(function (ok, ko) {
+      var lec = new FileReader();
+      lec.onerror = function () { ko(new Error('Lecture du fichier impossible.')); };
+      if (/^image\//.test(f.type)) {
+        lec.onload = function () {
+          var img = new Image();
+          img.onload = function () {
+            var k = Math.min(1, 1600 / Math.max(img.width, img.height));
+            var cv = document.createElement('canvas');
+            cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+            cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+            ok({ nom: f.name, type: 'image', donnees: cv.toDataURL('image/jpeg', 0.85) });
+          };
+          img.onerror = function () { ko(new Error('Image illisible.')); };
+          img.src = lec.result;
+        };
+        lec.readAsDataURL(f);
+      } else if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+        if (f.size > 3000000) return ko(new Error('Le PDF dépasse 3 Mo.'));
+        lec.onload = function () { ok({ nom: f.name, type: 'pdf', donnees: String(lec.result).replace(/^data:[^;]*;/, 'data:application/pdf;') }); };
+        lec.readAsDataURL(f);
+      } else if (/^text\//.test(f.type) || /\.(txt|csv|md)$/i.test(f.name)) {
+        lec.onload = function () { ok({ nom: f.name, type: 'texte', donnees: String(lec.result).slice(0, 100000) }); };
+        lec.readAsText(f);
+      } else ko(new Error('Format non pris en charge : image, PDF ou texte.'));
+    });
+  }
+
   function envoyer(ev) {
     ev.preventDefault();
     var t = $('chat-input').value.trim();
+    if (!t && PIECE) t = 'Voici une pièce jointe.';
     if (!t) return;
     $('chat-input').value = '';
-    bulle('user', t);
-    CONV.push({ role: 'user', content: t });
-    var attente = bulle('assistant attente', 'Je réfléchis (et je cherche sur le web si besoin)…');
+    var piece = PIECE; PIECE = null; montrerPiece();
+    var bu = bulle('user', t);
+    if (piece) bu.appendChild(el('div', 'piece-jointe', '📎 ' + piece.nom));
+    CONV.push({ role: 'user', content: piece ? t + ' [pièce jointe : ' + piece.nom + ']' : t });
+    var attente = bulle('assistant attente', piece ? 'Je lis la pièce jointe…' : 'Je réfléchis (et je cherche sur le web si besoin)…');
     $('chat-send').disabled = true;
-    api('/api/chat', { messages: CONV, carnet: carnetCompact(), ids: idsConnus(), aPropos: A_PROPOS }).then(function (j) {
+    api('/api/chat', { messages: CONV, carnet: carnetCompact(), ids: idsConnus(), aPropos: A_PROPOS, piece: piece }).then(function (j) {
       attente.remove();
       var rep = bulle('assistant', j.reponse || '…');
       var srcs = (j.sources || []).filter(function (x) { return x && safeUrl(x.url); });
@@ -704,6 +742,14 @@
   $('chat-close').addEventListener('click', fermerChat);
   $('chat-ctx-x').addEventListener('click', function () { A_PROPOS = null; $('chat-ctx').hidden = true; });
   $('chat-form').addEventListener('submit', envoyer);
+  $('chat-joindre').addEventListener('click', function () { $('chat-fichier').click(); });
+  $('chat-fichier').addEventListener('change', function () {
+    var f = this.files && this.files[0]; this.value = '';
+    if (!f) return;
+    lireFichier(f).then(function (p) { PIECE = p; montrerPiece(); $('chat-input').focus(); })
+      .catch(function (e) { bulle('assistant erreur', e.message); });
+  });
+  $('chat-piece-x').addEventListener('click', function () { PIECE = null; montrerPiece(); });
   $('chat-input').addEventListener('keydown', function (ev) {
     if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); $('chat-form').requestSubmit(); }
   });

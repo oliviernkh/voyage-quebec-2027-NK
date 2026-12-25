@@ -109,7 +109,10 @@
     </div>
     <div class="chat-ctx" id="chat-ctx" hidden><span id="chat-ctx-txt"></span><button type="button" id="chat-ctx-x" aria-label="Retirer l’élément commenté">×</button></div>
     <div class="chat-log" id="chat-log" aria-live="polite"></div>
+    <div class="chat-piece" id="chat-piece" hidden><span id="chat-piece-nom"></span><button type="button" id="chat-piece-x" aria-label="Retirer la pièce jointe">×</button></div>
     <form class="chat-form" id="chat-form">
+      <input type="file" id="chat-fichier" accept="image/*,application/pdf,.txt,.csv,.md,text/plain" hidden>
+      <button type="button" id="chat-joindre" class="joindre" aria-label="Joindre un fichier (image, PDF ou texte)" title="Joindre un fichier (image, PDF ou texte, 3 Mo maximum)">📎</button>
       <textarea id="chat-input" rows="2" placeholder="Ex. : et si on passait 3 nuits à Percé ?" aria-label="Votre message"></textarea>
       <button type="submit" id="chat-send" aria-label="Envoyer">Envoyer</button>
     </form>

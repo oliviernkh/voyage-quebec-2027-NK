@@ -42,10 +42,21 @@ export default async function handler(req, res) {
   const messages = [{ role: 'system', content: CONSIGNES + `\nAujourd'hui : ${new Date().toISOString().slice(0, 10)}.\nDonnées du carnet (JSON) :\n${contexte}${aPropos}` }, ...historique];
 
   const systeme = messages[0].content;
+  // Pièce jointe éventuelle (image, PDF ou texte), jointe au dernier message seulement, jamais conservée.
+  const piece = lirePiece(b.piece);
+  if (piece && piece.erreur) return res.status(400).json({ erreur: piece.erreur });
+  if (piece) {
+    const dernier = messages[messages.length - 1];
+    const texte = dernier.content + `\n\n(Pièce jointe : « ${piece.nom} ». Lis-la, résume ce qui concerne le voyage, et prépare une proposition si elle apporte une donnée à reporter dans le carnet, par exemple une réservation confirmée.)`;
+    dernier.content = piece.type === 'texte'
+      ? [{ type: 'text', text: texte + '\n\nContenu du fichier :\n' + piece.donnees }]
+      : [{ type: 'text', text: texte }, piece.type === 'image' ? { type: 'image_url', image_url: piece.donnees } : { type: 'document_url', document_url: piece.donnees }];
+  }
   let sortie, sources = [];
   try {
     // 1) API Conversations de Mistral, avec l'outil de recherche web intégré (le modèle décide s'il cherche).
-    let resultat = await viaConversations(systeme, historique, true);
+    //    Avec une pièce jointe, on passe directement par l'API Chat Completions, qui lit images et PDF.
+    let resultat = piece ? { statut: 'piece' } : await viaConversations(systeme, historique, true);
     // 2) Repli : API Chat Completions, sans recherche web.
     if (resultat.statut) {
       if (resultat.statut === 401) return res.status(502).json({ erreur: 'La clé Mistral est refusée.' });
@@ -133,4 +144,16 @@ async function sourcesJoignables(liste) {
     } catch (e) { return e && e.name === 'TimeoutError'; }
   }));
   return liste.filter((x, i) => tests[i]);
+}
+
+const TAILLE_MAX = 4200000; // caractères de l'URL data (≈ 3 Mo de fichier), sous la limite de 4,5 Mo de Vercel
+function lirePiece(p) {
+  if (!p || typeof p !== 'object') return null;
+  const nom = String(p.nom || 'fichier').replace(/[\r\n"«»]/g, ' ').slice(0, 120);
+  const donnees = String(p.donnees || '');
+  if (p.type === 'texte') return { nom, type: 'texte', donnees: donnees.slice(0, 100000) };
+  if (donnees.length > TAILLE_MAX) return { erreur: 'La pièce jointe est trop lourde (3 Mo au maximum).' };
+  if (p.type === 'image' && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(donnees)) return { nom, type: 'image', donnees };
+  if (p.type === 'pdf' && /^data:application\/pdf;base64,[A-Za-z0-9+/=]+$/.test(donnees)) return { nom, type: 'pdf', donnees };
+  return { erreur: 'Format de pièce jointe non pris en charge (image, PDF ou texte).' };
 }
