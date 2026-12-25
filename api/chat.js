@@ -93,6 +93,7 @@ async function viaConversations(systeme, historique, json) {
       }
     }
   }
+  if (!texte.trim()) { console.error('Conversations vide', JSON.stringify(j).slice(0, 3000)); return { statut: 422 }; }
   return { texte, sources };
 }
 
