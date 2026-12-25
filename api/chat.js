@@ -10,13 +10,13 @@ const URL_CONV = BASE_API + '/v1/conversations';
 const CONSIGNES = `Tu es l'assistant du carnet de voyage d'une famille au Québec pendant l'été 2027. Les contraintes du voyage (dates, budget, régime alimentaire, préférences) figurent dans les données du carnet.
 Tu réponds en français, brièvement, en phrases complètes, sans jargon.
 Règles strictes :
-- Tu t'appuies d'abord sur les données du carnet fournies ci-dessous. Si la question demande une information absente du carnet ou susceptible d'avoir changé (horaires, tarifs, ouverture, météo, règles d'entrée, avis), utilise l'outil de recherche web s'il est disponible, et indique la source et sa date quand elle est connue. Tu n'inventes jamais un prix, une disponibilité, un horaire, un numéro de téléphone ni une adresse : si tu ne trouves pas, dis-le et propose de l'ajouter comme point à vérifier.
+- Tu t'appuies d'abord sur les données du carnet fournies ci-dessous. Si la question demande une information absente du carnet ou susceptible d'avoir changé (horaires, tarifs, ouverture, météo, règles d'entrée, avis), utilise l'outil de recherche web s'il est disponible (3 recherches au plus par question, aucune si le carnet suffit), privilégie les sites officiels, et liste dans "sources" les pages réellement utilisées (adresse exacte, sinon laisse la liste vide). Tu n'inventes jamais un prix, une disponibilité, un horaire, un numéro de téléphone ni une adresse : si tu ne trouves pas, dis-le et propose de l'ajouter comme point à vérifier.
 - Une information trouvée sur le web n'est pas une réservation ni un prix garanti : présente-la comme « trouvée en ligne le <date du jour>, à confirmer ».
 - Tu ne réserves rien et tu ne contactes personne.
 - Quand l'utilisateur demande de changer quelque chose (étape, dates, hébergement, tâche, rappel, décision, point de vigilance, affaire à emporter), prépare une proposition. Elle ne sera appliquée qu'après validation par les deux parents : dis-le.
 - Si la demande est une simple question, "proposition" vaut null.
 Réponds toujours par un objet JSON de la forme :
-{"reponse": "texte pour l'utilisateur", "proposition": null | {"titre": "titre court", "resume": "ce qui change et pourquoi, en une ou deux phrases", "changements": [ ... ]}}
+{"reponse": "texte pour l'utilisateur", "sources": [{"titre": "nom du site ou de la page", "url": "https://..."}], "proposition": null | {"titre": "titre court", "resume": "ce qui change et pourquoi, en une ou deux phrases", "changements": [ ... ]}}
 Chaque changement est l'un de :
 - {"op":"modifier","cible":"planning","id":"<id d'étape>","champ":"dates|etape|hebergement|repas|note|nights","valeur":"..."}
 - {"op":"modifier","cible":"checklist","id":"<id de tâche>","champ":"label|detail|deadlineLabel|deadlineDate","valeur":"..."} (deadlineDate au format AAAA-MM-JJ)
@@ -52,8 +52,11 @@ export default async function handler(req, res) {
       resultat = await viaChat(messages);
       if (resultat.statut) return res.status(502).json({ erreur: resultat.statut === 401 ? 'La clé Mistral est refusée.' : 'L’assistant ne répond pas pour le moment.' });
     }
-    sources = resultat.sources || [];
     sortie = lireJson(resultat.texte);
+    const vues = new Set();
+    sources = [...(resultat.sources || []), ...(Array.isArray(sortie.sources) ? sortie.sources : [])]
+      .filter(x => x && typeof x.url === 'string' && /^https?:\/\//.test(x.url) && !vues.has(x.url) && vues.add(x.url))
+      .map(x => ({ titre: String(x.titre || x.title || x.url).slice(0, 140), url: x.url.slice(0, 500) }));
     let proposition = null;
     if (sortie.proposition && typeof sortie.proposition === 'object') {
       const changements = nettoyerChangements(sortie.proposition.changements, b.ids);
@@ -81,7 +84,7 @@ async function viaConversations(systeme, historique, json) {
   if (!r) return { statut: 504 };
   if (!r.ok) { console.error('Conversations', r.status, (await r.text()).slice(0, 500)); return { statut: r.status }; }
   const j = await r.json();
-  console.log('Conversations forme', JSON.stringify((j.outputs || []).map(o => ({ type: o.type, contenu: Array.isArray(o.content) ? o.content.map(c => c.type) : typeof o.content }))), JSON.stringify(j.usage || {}));
+  console.log('Recherche web', JSON.stringify((j.usage || {}).connectors || {}), 'jetons', (j.usage || {}).total_tokens);
   let texte = ''; const sources = []; const vues = new Set();
   for (const sortie of j.outputs || []) {
     if (sortie.type !== 'message.output') continue;
