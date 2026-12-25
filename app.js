@@ -506,8 +506,8 @@
 
   function carteProposition(p, actif) {
     var c = el('article', 'prop ' + p.statut);
-    var etat = { en_attente: 'En attente', validee: 'Validée, en ligne', integree: 'Validée et reportée dans le tableau de bord', refusee: 'Refusée' + (p.refusePar ? ' par ' + p.refusePar : '') }[p.statut];
-    add(c, add(el('div', 'prop-top'), el('h3', null, p.titre), el('span', 'pill ' + (p.statut === 'refusee' ? 'warn' : (p.statut === 'en_attente' ? 'soon' : 'ok')), etat)));
+    var etat = { en_attente: 'En attente', validee: 'Validée, en ligne', integree: 'Validée et reportée dans le tableau de bord', refusee: 'Refusée' + (p.refusePar ? ' par ' + p.refusePar : ''), annulee: 'Soumission annulée' + (p.annulePar ? ' par ' + p.annulePar : '') }[p.statut];
+    add(c, add(el('div', 'prop-top'), el('h3', null, p.titre), el('span', 'pill ' + (p.statut === 'refusee' || p.statut === 'annulee' ? 'warn' : (p.statut === 'en_attente' ? 'soon' : 'ok')), etat)));
     if (p.resume) c.appendChild(el('p', 'prop-resume', p.resume));
     var ul = el('ul', 'prop-changes');
     p.changements.forEach(function (ch) { ul.appendChild(el('li', null, decrire(ch))); });
@@ -527,6 +527,11 @@
     r.type = 'button';
     r.addEventListener('click', function () { demanderCode(c, p, null, 'refuser'); });
     zone.appendChild(r);
+    var an = el('button', 'btn ghost', 'Annuler la soumission');
+    an.type = 'button';
+    an.title = 'Retire la proposition sans la refuser, par exemple après une erreur de saisie.';
+    an.addEventListener('click', function () { demanderCode(c, p, null, 'annuler'); });
+    zone.appendChild(an);
     c.appendChild(zone);
     return c;
   }
@@ -547,7 +552,7 @@
     inp.setAttribute('aria-label', 'Code personnel');
     try { inp.value = localStorage.getItem(cle()) || ''; } catch (e) { /* ignoré */ }
     if (choix) choix.addEventListener('change', function () { try { inp.value = localStorage.getItem(cle()) || ''; } catch (e) { /* ignoré */ } });
-    var ok = el('button', 'btn', action === 'valider' ? 'Confirmer ma validation' : 'Confirmer le refus'); ok.type = 'submit';
+    var ok = el('button', 'btn', { valider: 'Confirmer ma validation', refuser: 'Confirmer le refus', annuler: 'Confirmer l’annulation' }[action]); ok.type = 'submit';
     var msg = el('p', 'err');
     add(f, inp, ok, msg);
     f.addEventListener('submit', function (ev) {
@@ -556,6 +561,8 @@
       var personne = qui();
       api('/api/propositions', { action: action, id: p.id, qui: personne.id, code: inp.value }).then(function () {
         try { localStorage.setItem(cle(), inp.value); } catch (e) { /* ignoré */ }
+        f.replaceWith(el('p', 'prop-ok', { valider: 'Validation enregistrée.', refuser: 'Proposition refusée.', annuler: 'Soumission annulée : la proposition est retirée.' }[action]));
+        carte.querySelectorAll('.prop-actions button, .msg.draft > button').forEach(function (x) { x.disabled = true; });
         return chargerPropositions();
       }).catch(function (e) { msg.textContent = e.message; ok.disabled = false; });
     });
@@ -648,8 +655,14 @@
     b.type = 'button';
     b.addEventListener('click', function () {
       b.disabled = true; b.textContent = 'Envoi…';
-      api('/api/propositions', { action: 'creer', proposition: prop, ids: idsConnus() }).then(function () {
+      api('/api/propositions', { action: 'creer', proposition: prop, ids: idsConnus() }).then(function (j) {
         b.textContent = 'Envoyée';
+        if (j && j.proposition) {
+          var an = el('button', 'btn ghost', 'Annuler la soumission');
+          an.type = 'button';
+          an.addEventListener('click', function () { demanderCode(c, j.proposition, null, 'annuler'); });
+          b.insertAdjacentElement('afterend', an);
+        }
         bulle('assistant', 'Proposition envoyée. Elle s’appliquera au carnet dès que ' + VALIDEURS.map(function (v) { return v.nom; }).join(' et ') + ' l’auront validée dans l’onglet Propositions.');
         chargerPropositions();
       }).catch(function (e) { b.disabled = false; b.textContent = 'Soumettre à la validation'; bulle('assistant erreur', e.message); });

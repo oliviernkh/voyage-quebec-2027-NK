@@ -203,7 +203,7 @@ details.hist summary{cursor:pointer;padding:14px 16px;font-family:var(--display)
 
 /* Propositions */
 .prop{background:var(--papier);border-radius:14px;padding:16px;margin-bottom:12px;border-left:6px solid var(--bouleau)}
-.prop.validee,.prop.integree{border-left-color:var(--fjord)}.prop.refusee{border-left-color:var(--line);opacity:.8}
+.prop.validee,.prop.integree{border-left-color:var(--fjord)}.prop.refusee,.prop.annulee{border-left-color:var(--line);opacity:.8}
 .prop-top{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
 .prop h3{font-size:1.1rem;color:var(--fleuve)}
 .prop-resume{margin:8px 0 0}

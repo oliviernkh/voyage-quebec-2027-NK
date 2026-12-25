@@ -3,7 +3,7 @@ import { autorise, lireStock, modifierStock, valideurs, egal, nouvelId, nettoyer
 
 function publique(p) {
   return { id: p.id, titre: p.titre, resume: p.resume, changements: p.changements, auteur: p.auteur, creeLe: p.creeLe,
-    statut: p.statut, validations: p.validations, refusePar: p.refusePar || null, valideeLe: p.valideeLe || null, integreeLe: p.integreeLe || null };
+    statut: p.statut, validations: p.validations, refusePar: p.refusePar || null, annulePar: p.annulePar || null, valideeLe: p.valideeLe || null, integreeLe: p.integreeLe || null };
 }
 
 export default async function handler(req, res) {
@@ -29,13 +29,14 @@ export default async function handler(req, res) {
       return res.json({ proposition: publique(prop) });
     }
 
-    if (b.action === 'valider' || b.action === 'refuser') {
+    if (b.action === 'valider' || b.action === 'refuser' || b.action === 'annuler') {
       const v = vs.find(x => x.id === b.qui);
       if (!v || !egal(b.code, v.code)) return res.status(403).json({ erreur: 'Code personnel incorrect.' });
       const prop = await modifierStock(d => {
         const p = d.propositions.find(x => x.id === b.id);
         if (!p || p.statut !== 'en_attente') return null;
         if (b.action === 'refuser') { p.statut = 'refusee'; p.refusePar = v.nom; return p; }
+        if (b.action === 'annuler') { p.statut = 'annulee'; p.annulePar = v.nom; p.annuleeLe = new Date().toISOString(); return p; }
         p.validations[v.id] = new Date().toISOString();
         if (vs.every(x => p.validations[x.id])) { p.statut = 'validee'; p.valideeLe = new Date().toISOString(); }
         return p;
