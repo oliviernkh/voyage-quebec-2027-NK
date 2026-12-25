@@ -228,3 +228,19 @@ details.hist summary{cursor:pointer;padding:14px 16px;font-family:var(--display)
 .chat-piece span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat-piece button{border:0;background:none;font-size:1.2rem;cursor:pointer;color:var(--erable,#C93A2A)}
 .msg .piece-jointe{margin-top:4px;font-size:.82rem;opacity:.85}
+
+#comparatif{margin-bottom:28px}
+.comp-avert{background:#FFF4DC;border-left:4px solid var(--bouleau,#C98A12);padding:8px 12px;border-radius:8px}
+.comp-reco{background:#E6F4F1;border-left:4px solid var(--fjord,#12807F);padding:10px 12px;border-radius:8px;margin:10px 0}
+.comp-groupe{margin:18px 0}
+.comp-criteres{font-size:.9rem;opacity:.85;margin:.2rem 0 .5rem}
+.comp-table{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:10px;border:1px solid var(--line)}
+.comp-table table{border-collapse:collapse;width:100%;min-width:760px;font-size:.9rem;background:#fff}
+.comp-table th{background:var(--fleuve,#0D3B5E);color:#fff;text-align:left;padding:8px;font-weight:600}
+.comp-table td{padding:8px;border-top:1px solid var(--line);vertical-align:top}
+.comp-table td.num{white-space:nowrap;font-weight:700}
+.comp-table tr.best td{background:#E6F4F1}
+.comp-table tr.best td:first-child{border-left:4px solid var(--fjord,#12807F)}
+.comp-reserves{font-size:.9rem}
+.comp-sources{font-size:.85rem;opacity:.85}
+.comp-sources a{color:var(--fjord,#12807F)}

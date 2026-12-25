@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var DEPART = new Date(2027, 6, 19);
+  var DEPART = new Date(2027, 7, 8); // remplacé par la date lue dans le tableau de bord
   var KEY_PWD = 'voyage-quebec-2027-mdp';
   var KEY_DONE = 'voyage-quebec-2027-fait';
   var COULEURS = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)', 'var(--c7)'];
@@ -387,9 +387,13 @@
   var DATA = {};
   var BASE = null, MDP = null;
   function demarrer(html) {
+    var md = /new Date\("(\d{4})-(\d{2})-(\d{2})/.exec(html);
+    if (md) DEPART = new Date(+md[1], +md[2] - 1, +md[3]);
+    var mr = /·\s*([^·<]*\d{4})\s*·\s*(\d+)\s*nuits/.exec(html);
+    if (mr) { var dt = document.querySelector('.hero .dates'); if (dt) dt.textContent = 'Du ' + mr[1].trim() + ', ' + mr[2] + ' nuits, 5 voyageurs.'; }
     BASE = lire(html);
     DATA = appliquer(BASE, []);
-    return routePromise.then(function () { afficherTout(); chargerPropositions(); });
+    return routePromise.then(function () { afficherTout(); chargerPropositions(); chargerComparatif(); });
   }
   function afficherTout() {
     if (CARTE) { CARTE.remove(); CARTE = null; }
@@ -581,7 +585,8 @@
       checklist: (d.checklist || []).map(function (t) { return { id: t.id, cat: t.cat, label: t.label, detail: t.detail, deadlineDate: t.deadlineDate, deadlineLabel: t.deadlineLabel, urgent: !!t.urgent, fait: estFait(t.id) }; }),
       prix: (d.prix || []).map(function (p) { return { poste: p.poste, option: p.option, prix: p.prix, releve: p.date, evolution: p.evol }; }),
       vigilance: d.vigilance, decisions: (d.decisions || []).map(function (x) { return x.date + ' : ' + x.texte; }),
-      aEmporter: (d.pack || []).map(function (x) { return x.label; })
+      aEmporter: (d.pack || []).map(function (x) { return x.label; }),
+      comparatifVols: COMPARATIF
     };
   }
   function idsConnus() {
@@ -753,6 +758,57 @@
   $('chat-input').addEventListener('keydown', function (ev) {
     if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); $('chat-form').requestSubmit(); }
   });
+
+  /* ---------- Comparatif des vols (contenu chiffré séparé, facultatif) ---------- */
+  var COMPARATIF = null;
+  function chargerComparatif() {
+    return fetch('/content/comparatif.enc.json', { cache: 'no-cache' })
+      .then(function (r) { if (!r.ok) throw new Error('absent'); return r.json(); })
+      .then(function (pack) { return dechiffrer(pack, MDP); })
+      .then(function (t) { COMPARATIF = JSON.parse(t); safely(function () { rendreComparatif(COMPARATIF); }); })
+      .catch(function () { /* pas de comparatif publié */ });
+  }
+  function rendreComparatif(c) {
+    var box = $('comparatif');
+    box.textContent = '';
+    add(box, el('h2', null, c.titre || 'Comparatif des vols'));
+    var meta = el('p', 'lede');
+    meta.textContent = 'Aller-retour pour 2 adultes et 3 enfants, ' + (c.dates || '') + '. Relevé le ' + (c.releve || '?') + '.';
+    box.appendChild(meta);
+    if (c.avertissement) box.appendChild(el('p', 'comp-avert', c.avertissement));
+    if (c.recommandation) box.appendChild(add(el('div', 'comp-reco'), el('b', null, 'Recommandation : '), document.createTextNode(c.recommandation)));
+    (c.groupes || []).forEach(function (g) {
+      var sec = add(el('section', 'comp-groupe'), el('h3', null, g.nom));
+      if (g.criteres) sec.appendChild(el('p', 'comp-criteres', g.criteres));
+      var wrap = el('div', 'comp-table');
+      var t = el('table');
+      var cols = g.colonnes || ['Compagnie et cabine', 'Trajet', 'Total 5 pers.', 'Bagage', 'Sièges', 'Flexibilité', 'Embarquement prioritaire', 'Fiabilité'];
+      var tr = el('tr'); cols.forEach(function (x) { tr.appendChild(el('th', null, x)); });
+      add(t, add(el('thead'), tr));
+      var tb = el('tbody');
+      (g.lignes || []).forEach(function (l) {
+        var r = el('tr', l.best ? 'best' : null);
+        [l.offre, l.trajet, l.total, l.bagage, l.sieges, l.flexibilite, l.prioritaire, l.fiabilite].forEach(function (v, i) {
+          r.appendChild(el('td', i === 2 ? 'num' : null, v == null ? '—' : String(v)));
+        });
+        tb.appendChild(r);
+      });
+      t.appendChild(tb); wrap.appendChild(t); sec.appendChild(wrap);
+      box.appendChild(sec);
+    });
+    if ((c.reserves || []).length) {
+      var ul = el('ul', 'comp-reserves');
+      c.reserves.forEach(function (x) { ul.appendChild(el('li', null, x)); });
+      add(box, el('h3', null, 'Réserves'), ul);
+    }
+    var srcs = (c.sources || []).filter(function (x) { return x && safeUrl(x.url); });
+    if (srcs.length) {
+      var p = el('p', 'comp-sources', 'Sources : ');
+      srcs.forEach(function (x, i) { if (i) p.appendChild(document.createTextNode(', ')); p.appendChild(link(x.url, x.titre || x.url)); });
+      box.appendChild(p);
+    }
+    box.hidden = false;
+  }
 
   /* ---------- Déchiffrement ---------- */
   function b64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
