@@ -244,3 +244,29 @@ details.hist summary{cursor:pointer;padding:14px 16px;font-family:var(--display)
 .comp-reserves{font-size:.9rem}
 .comp-sources{font-size:.85rem;opacity:.85}
 .comp-sources a{color:var(--fjord,#12807F)}
+
+/* Proposition écartée dans le chat */
+.ecartee{opacity:.55}
+.ecartee ul,.ecartee p:not(.prop-meta){text-decoration:line-through}
+
+/* Budget évolutif */
+#budget{margin-bottom:28px}
+.bud-resume{position:sticky;top:0;z-index:2;background:var(--papier,#fff);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:12px 0;display:grid;grid-template-columns:1fr 1fr;gap:10px;box-shadow:0 4px 14px rgba(13,59,94,.08)}
+.bud-kpi{display:flex;flex-direction:column;gap:2px}
+.bud-kpi span{font-size:.8rem;color:var(--ink-2)}
+.bud-kpi b{font-size:1.25rem;font-variant-numeric:tabular-nums}
+.bud-kpi.pos b{color:var(--fjord,#12807F)}.bud-kpi.neg b{color:var(--erable,#C93A2A)}
+.bud-nc{grid-column:1/-1;font-size:.85rem;background:#FFF4DC;border-radius:8px;padding:6px 10px}
+.bud-barre{grid-column:1/-1;height:8px;border-radius:6px;background:var(--line);overflow:hidden}
+.bud-barre span{display:block;height:100%;background:var(--fjord,#12807F)}.bud-barre span.neg{background:var(--erable,#C93A2A)}
+.bud-groupe{margin:18px 0 6px;font-size:1rem;color:var(--fleuve,#0D3B5E)}
+.bud-poste{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.bud-poste.nc{border-style:dashed;background:#FBFAF6}
+.bud-tete{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.bud-nom{font-weight:600}
+.bud-montant{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bud-poste.nc .bud-montant{color:var(--bouleau,#C98A12);font-weight:600}
+.bud-select{width:100%;margin-top:6px;padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;max-width:100%}
+.bud-unique{margin:4px 0 0}
+.bud-note{margin:6px 0 0;font-size:.82rem;color:var(--ink-2)}
+@media (max-width:520px){.bud-resume{grid-template-columns:1fr;position:static}.bud-kpi b{font-size:1.1rem}}

@@ -88,7 +88,13 @@ export const CHAMPS = {
 };
 const CIBLES_AJOUT = ['checklist', 'vigilance', 'decision', 'pack', 'planning'];
 
-const court = (v, n = 600) => String(v == null ? '' : v).slice(0, n).trim();
+// Coupe proprement (à la fin d'un mot, avec « … ») au-delà de n caractères.
+const court = (v, n = 2000) => {
+  const t = String(v == null ? '' : v).trim();
+  if (t.length <= n) return t;
+  const c = t.slice(0, n - 1), i = c.lastIndexOf(' ');
+  return (i > n * 0.6 ? c.slice(0, i) : c).replace(/[\s,;:–-]+$/, '') + '…';
+};
 
 // Nettoie et vérifie la liste de changements ; ids = { planning: [...], checklist: [...] } connus.
 export function nettoyerChangements(liste, ids) {

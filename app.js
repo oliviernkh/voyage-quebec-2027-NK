@@ -393,7 +393,7 @@
     if (mr) { var dt = document.querySelector('.hero .dates'); if (dt) dt.textContent = 'Du ' + mr[1].trim() + ', ' + mr[2] + ' nuits, 5 voyageurs.'; }
     BASE = lire(html);
     DATA = appliquer(BASE, []);
-    return routePromise.then(function () { afficherTout(); chargerPropositions(); chargerComparatif(); });
+    return routePromise.then(function () { afficherTout(); chargerPropositions(); chargerComparatif(); chargerBudget(); });
   }
   function afficherTout() {
     if (CARTE) { CARTE.remove(); CARTE = null; }
@@ -586,7 +586,7 @@
       prix: (d.prix || []).map(function (p) { return { poste: p.poste, option: p.option, prix: p.prix, releve: p.date, evolution: p.evol }; }),
       vigilance: d.vigilance, decisions: (d.decisions || []).map(function (x) { return x.date + ' : ' + x.texte; }),
       aEmporter: (d.pack || []).map(function (x) { return x.label; }),
-      comparatifVols: COMPARATIF
+      comparatifVols: COMPARATIF, budgetEvolutif: BUDGET
     };
   }
   function idsConnus() {
@@ -694,10 +694,18 @@
     prop.changements.forEach(function (ch) { ul.appendChild(el('li', null, decrire(ch))); });
     c.appendChild(ul);
     var ctrl = controleNuits(prop); if (ctrl) c.appendChild(ctrl);
+    var actions = el('div', 'prop-actions');
     var b = el('button', 'btn', 'Soumettre à la validation');
     b.type = 'button';
+    var ec = el('button', 'btn ghost', 'Écarter la proposition');
+    ec.type = 'button';
+    ec.addEventListener('click', function () {
+      c.classList.add('ecartee');
+      actions.textContent = '';
+      actions.appendChild(el('p', 'prop-meta', 'Proposition écartée : rien n’a été envoyé.'));
+    });
     b.addEventListener('click', function () {
-      b.disabled = true; b.textContent = 'Envoi…';
+      b.disabled = true; b.textContent = 'Envoi…'; ec.remove();
       api('/api/propositions', { action: 'creer', proposition: prop, ids: idsConnus() }).then(function (j) {
         b.textContent = 'Envoyée';
         if (j && j.proposition) {
@@ -708,9 +716,10 @@
         }
         bulle('assistant', 'Proposition envoyée. Elle s’appliquera au carnet dès que ' + VALIDEURS.map(function (v) { return v.nom; }).join(' et ') + ' l’auront validée dans l’onglet Propositions.');
         chargerPropositions();
-      }).catch(function (e) { b.disabled = false; b.textContent = 'Soumettre à la validation'; bulle('assistant erreur', e.message); });
+      }).catch(function (e) { b.disabled = false; b.textContent = 'Soumettre à la validation'; actions.appendChild(ec); bulle('assistant erreur', e.message); });
     });
-    c.appendChild(b);
+    add(actions, b, ec);
+    c.appendChild(actions);
     $('chat-log').appendChild(c);
     $('chat-log').scrollTop = $('chat-log').scrollHeight;
   }
@@ -807,6 +816,90 @@
       srcs.forEach(function (x, i) { if (i) p.appendChild(document.createTextNode(', ')); p.appendChild(link(x.url, x.titre || x.url)); });
       box.appendChild(p);
     }
+    box.hidden = false;
+  }
+
+  /* ---------- Budget évolutif (contenu chiffré séparé, facultatif) ---------- */
+  var BUDGET = null, CLE_BUDGET = 'budget-choix-v1';
+  function chargerBudget() {
+    return fetch('/content/budget.enc.json', { cache: 'no-cache' })
+      .then(function (r) { if (!r.ok) throw new Error('absent'); return r.json(); })
+      .then(function (pack) { return dechiffrer(pack, MDP); })
+      .then(function (t) { BUDGET = JSON.parse(t); safely(function () { rendreBudget(BUDGET); }); })
+      .catch(function () { /* pas de budget publié */ });
+  }
+  function euros(n) { return Math.round(n).toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0') + '\u00a0€'; }
+  function enEuros(o, taux) {
+    if (o.montant == null) return null;
+    var f = o.devise && o.devise !== 'EUR' ? 1 / (taux[o.devise] || NaN) : 1;
+    return { v: o.montant * f, min: (o.min != null ? o.min : o.montant) * f, max: (o.max != null ? o.max : o.montant) * f };
+  }
+  function choixBudget() { try { return JSON.parse(localStorage.getItem(CLE_BUDGET)) || {}; } catch (e) { return {}; } }
+  function rendreBudget(b) {
+    var box = $('budget'); box.textContent = '';
+    var choix = choixBudget(), taux = b.taux || {};
+    add(box, el('h2', null, b.titre || 'Budget évolutif'));
+    box.appendChild(el('p', 'lede', 'Plafond ' + euros(b.plafond) + ' tout compris pour 5. Prix relevés au ' + (b.releve || '?') + '.'));
+    if (b.avertissement) box.appendChild(el('p', 'comp-avert', b.avertissement));
+    var resume = el('div', 'bud-resume'); box.appendChild(resume);
+    var liste = el('div', 'bud-liste'); box.appendChild(liste);
+    var lignes = [], groupe = null;
+    b.postes.forEach(function (p) {
+      if (p.groupe !== groupe) { groupe = p.groupe; liste.appendChild(el('h3', 'bud-groupe', groupe)); }
+      var row = el('div', 'bud-poste');
+      var tete = el('div', 'bud-tete');
+      var nom = el('label', 'bud-nom', p.nom);
+      var mt = el('span', 'bud-montant');
+      add(tete, nom, mt); row.appendChild(tete);
+      var sel = null, opt = function () { return p.options.filter(function (o) { return o.id === (sel ? sel.value : p.options[0].id); })[0] || p.options[0]; };
+      if (p.options.length > 1) {
+        sel = el('select', 'bud-select'); sel.id = 'bud-' + p.id; nom.htmlFor = sel.id;
+        p.options.forEach(function (o) { var x = el('option', null, o.label); x.value = o.id; sel.appendChild(x); });
+        sel.value = choix[p.id] && p.options.some(function (o) { return o.id === choix[p.id]; }) ? choix[p.id] : (p.defaut || p.options[0].id);
+        sel.addEventListener('change', function () { var c = choixBudget(); c[p.id] = sel.value; try { localStorage.setItem(CLE_BUDGET, JSON.stringify(c)); } catch (e) {} maj(); });
+        row.appendChild(sel);
+      } else row.appendChild(el('p', 'bud-unique', p.options[0].label));
+      var note = el('p', 'bud-note'); row.appendChild(note);
+      liste.appendChild(row);
+      lignes.push({ p: p, opt: opt, mt: mt, note: note, row: row });
+    });
+    var reset = el('button', 'btn ghost', 'Revenir aux choix de référence'); reset.type = 'button';
+    reset.addEventListener('click', function () { try { localStorage.removeItem(CLE_BUDGET); } catch (e) {} rendreBudget(b); });
+    box.appendChild(reset);
+    if (taux.source) box.appendChild(el('p', 'comp-sources', 'Conversion : ' + taux.source + '.'));
+    function maj() {
+      var tot = 0, tmin = 0, tmax = 0, nc = [];
+      lignes.forEach(function (l) {
+        var o = l.opt(), e = enEuros(o, taux);
+        l.row.classList.toggle('nc', !e);
+        if (e) {
+          tot += e.v; tmin += e.min; tmax += e.max;
+          l.mt.textContent = (e.min !== e.max ? euros(e.min) + ' – ' + euros(e.max) : (o.devise && o.devise !== 'EUR' ? '≈\u00a0' : '') + euros(e.v));
+        } else { l.mt.textContent = 'Non chiffré'; nc.push(l.p.nom); }
+        if (o.incomplet) nc.push(o.incomplet[0].toUpperCase() + o.incomplet.slice(1));
+        var t = [];
+        if (o.devise && o.devise !== 'EUR' && o.montant != null) t.push(o.montant.toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + '\u00a0' + o.devise + '.');
+        if (o.note) t.push(o.note);
+        if (o.fiabilite) t.push('Fiabilité : ' + o.fiabilite + '.');
+        l.note.textContent = t.join(' ');
+      });
+      resume.textContent = '';
+      var reste = b.plafond - tot, rmin = b.plafond - tmax, rmax = b.plafond - tmin;
+      var fourch = function (a, z) { return Math.round(a) === Math.round(z) ? euros(a) : euros(a) + ' – ' + euros(z); };
+      add(resume,
+        add(el('div', 'bud-kpi'), el('span', null, 'Total chiffré'), el('b', null, fourch(tmin, tmax))),
+        add(el('div', 'bud-kpi ' + (rmin < 0 ? 'neg' : 'pos')), el('span', null, nc.length ? 'Budget restant, avant les postes non chiffrés' : 'Budget restant'), el('b', null, fourch(rmin, rmax))));
+      if (nc.length) {
+        var p = el('div', 'bud-nc');
+        add(p, el('b', null, nc.length + ' poste' + (nc.length > 1 ? 's' : '') + ' non chiffré' + (nc.length > 1 ? 's' : '') + ', à déduire encore : '));
+        p.appendChild(document.createTextNode(nc.join(' ; ') + '.'));
+        resume.appendChild(p);
+      }
+      var bar = el('div', 'bud-barre'); var fill = el('span');
+      fill.style.width = Math.min(100, Math.max(0, tot / b.plafond * 100)) + '%'; if (reste < 0) fill.className = 'neg';
+      bar.appendChild(fill); resume.appendChild(bar);
+    }
+    maj();
     box.hidden = false;
   }
 
