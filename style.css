@@ -269,4 +269,14 @@ details.hist summary{cursor:pointer;padding:14px 16px;font-family:var(--display)
 .bud-select{width:100%;margin-top:6px;padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;max-width:100%}
 .bud-unique{margin:4px 0 0}
 .bud-note{margin:6px 0 0;font-size:.82rem;color:var(--ink-2)}
-@media (max-width:520px){.bud-resume{grid-template-columns:1fr;position:static}.bud-kpi b{font-size:1.1rem}}
+@media (max-width:520px){.bud-resume{grid-template-columns:1fr;position:relative}.bud-kpi b{font-size:1.1rem}}
+
+/* Bulles « commenter » partout */
+.comment.inline{position:static;display:inline-grid;vertical-align:middle;width:28px;height:28px;margin-left:8px;flex:none}
+.hero-in.commentable .comment{background:rgba(255,255,255,.18);color:#fff;top:12px;right:12px}
+.bud-poste.commentable,.bud-resume.commentable,.prop.commentable,.cat.commentable,.comp-reco.commentable{padding-right:48px}
+#map.commentable .comment{z-index:500;top:10px;right:10px;opacity:.95}
+#brief.commentable{padding-right:46px}
+.pack li.commentable .comment{top:50%;transform:translateY(-50%)}
+.pack li.commentable label{padding-right:48px}
+.hist li .comment.inline{grid-column:3;justify-self:end}

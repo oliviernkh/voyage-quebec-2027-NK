@@ -725,13 +725,14 @@
   }
 
   /* Bulles « commenter » sur les éléments du carnet */
-  function bouton(label) {
-    var b = el('button', 'comment');
+  function bouton(label, inline) {
+    var etiquette = function () { return typeof label === 'function' ? label() : label; };
+    var b = el('button', 'comment' + (inline ? ' inline' : ''));
     b.type = 'button';
-    b.setAttribute('aria-label', 'Commenter : ' + label);
+    b.setAttribute('aria-label', 'Commenter : ' + (typeof label === 'function' ? 'cet élément' : label));
     b.title = 'Commenter cet élément';
     b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
-    b.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); ouvrirChat(label); });
+    b.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); ouvrirChat(etiquette()); });
     return b;
   }
   function ajouterCommentaires() {
@@ -741,13 +742,28 @@
       ['.price', function (n) { return 'Prix ' + txt(n.querySelector('.poste')) + ' : ' + txt(n.querySelector('.opt')); }],
       ['.task', function (n) { return 'Tâche : ' + txt(n.querySelector('.lbl')); }],
       ['#watch li', function (n) { return 'Vigilance : ' + txt(n).slice(0, 160); }],
-      ['#decisions li', function (n) { return 'Décision : ' + txt(n).slice(0, 160); }]
+      ['#decisions li', function (n) { return 'Décision : ' + txt(n).slice(0, 160); }],
+      ['.hero-in', function () { return 'En-tête du carnet : dates, compte à rebours et étapes'; }],
+      ['#brief', function (n) { return 'En bref : ' + txt(n).slice(0, 200); }],
+      ['#map', function () { return 'Carte de l’itinéraire'; }],
+      ['.cat', function (n) { return 'Catégorie de tâches « ' + txt(n.querySelector('h3')) + ' »'; }],
+      ['#pack li', function (n) { return 'Valise : ' + txt(n); }],
+      ['.hist li', function (n) { return 'Relevé de prix : ' + txt(n).slice(0, 200); }, true],
+      ['.bud-resume', function () { return 'Budget évolutif : total et budget restant'; }],
+      ['.bud-poste', function (n) { return function () { var s = n.querySelector('select'); return 'Budget, poste « ' + txt(n.querySelector('.bud-nom')) + ' » : ' + (s ? s.options[s.selectedIndex].text : txt(n.querySelector('.bud-unique'))); }; }],
+      ['.comp-reco', function (n) { return 'Comparatif des vols, ' + txt(n).slice(0, 200); }],
+      ['#comparatif tbody tr', function (n) { var td = n.querySelectorAll('td'); return 'Comparatif des vols : ' + txt(td[0]) + ' (' + txt(td[1]) + ', ' + txt(td[2]) + ')'; }, true, 'td'],
+      ['.comp-reserves li', function (n) { return 'Comparatif des vols, réserve : ' + txt(n).slice(0, 200); }, true],
+      ['.prop', function (n) { return 'Proposition « ' + txt(n.querySelector('h3')) + ' »'; }],
+      ['.tab > h2', function (n) { return 'Rubrique « ' + txt(n) + ' »'; }, true],
+      ['#budget > h2, #comparatif > h2, .comp-groupe > h3, .bud-groupe', function (n) { return 'Rubrique « ' + txt(n) + ' »'; }, true]
     ];
     cibles.forEach(function (c) {
       document.querySelectorAll(c[0]).forEach(function (n) {
-        if (n.querySelector(':scope > .comment')) return;
+        var hote = c[3] ? n.querySelector(c[3]) : n;
+        if (!hote || hote.querySelector(':scope > .comment')) return;
         n.classList.add('commentable');
-        n.appendChild(bouton(c[1](n)));
+        hote.appendChild(bouton(c[1](n), c[2]));
       });
     });
   }
@@ -817,6 +833,7 @@
       box.appendChild(p);
     }
     box.hidden = false;
+    ajouterCommentaires();
   }
 
   /* ---------- Budget évolutif (contenu chiffré séparé, facultatif) ---------- */
@@ -901,6 +918,7 @@
     }
     maj();
     box.hidden = false;
+    ajouterCommentaires();
   }
 
   /* ---------- Déchiffrement ---------- */
