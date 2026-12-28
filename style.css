@@ -280,3 +280,4 @@ details.hist summary{cursor:pointer;padding:14px 16px;font-family:var(--display)
 .pack li.commentable .comment{top:50%;transform:translateY(-50%)}
 .pack li.commentable label{padding-right:48px}
 .hist li .comment.inline{grid-column:3;justify-self:end}
+.sieges-cadre{display:block;width:100%;min-height:600px;border:0;border-radius:14px;background:#fff}

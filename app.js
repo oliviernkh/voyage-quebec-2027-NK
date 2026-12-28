@@ -372,12 +372,13 @@
   }
 
   /* Onglets */
-  var TABS = ['essentiel', 'itineraire', 'prix', 'a-faire', 'journal', 'propositions'];
+  var TABS = ['essentiel', 'itineraire', 'prix', 'a-faire', 'sieges', 'journal', 'propositions'];
   function montrerOnglet() {
     var t = location.hash.slice(1);
     if (TABS.indexOf(t) < 0) t = 'essentiel';
     TABS.forEach(function (n) { $('tab-' + n).hidden = n !== t; });
     if (t === 'itineraire') safely(rendreCarte);
+    if (t === 'sieges') safely(chargerSieges);
     document.querySelectorAll('.tabs a').forEach(function (a) {
       if (a.dataset.tab === t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
@@ -834,6 +835,29 @@
     }
     box.hidden = false;
     ajouterCommentaires();
+  }
+
+  /* ---------- Plan des sièges (page autonome chiffrée, affichée dans un cadre) ---------- */
+  var SIEGES = false;
+  function chargerSieges() {
+    if (SIEGES || !MDP) return; SIEGES = true;
+    var box = $('sieges');
+    fetch('/content/sieges.enc.json', { cache: 'no-cache' })
+      .then(function (r) { if (!r.ok) throw new Error('absent'); return r.json(); })
+      .then(function (pack) { return dechiffrer(pack, MDP); })
+      .then(function (t) {
+        var f = el('iframe', 'sieges-cadre');
+        f.title = 'Plan des sièges';
+        f.setAttribute('allow', 'clipboard-write');
+        f.srcdoc = JSON.parse(t).html;
+        // même origine (srcdoc) : la hauteur suit le contenu, sans double barre de défilement
+        f.addEventListener('load', function () {
+          var d = f.contentDocument, ajuste = function () { f.style.height = d.documentElement.scrollHeight + 'px'; };
+          ajuste(); if (window.ResizeObserver) new ResizeObserver(ajuste).observe(d.body);
+        });
+        box.textContent = ''; box.appendChild(f);
+      })
+      .catch(function () { SIEGES = false; box.textContent = ''; box.appendChild(el('p', 'err', 'Le plan des sièges n’a pas pu être chargé.')); });
   }
 
   /* ---------- Budget évolutif (contenu chiffré séparé, facultatif) ---------- */
