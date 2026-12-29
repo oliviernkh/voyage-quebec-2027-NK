@@ -285,3 +285,8 @@ details.hist summary{cursor:pointer;padding:14px 16px;font-family:var(--display)
 .b-tarif{background:var(--fleuve,#0D3B5E)}.b-fr{background:var(--bouleau,#C98A12)}.b-ca{background:var(--erable,#C93A2A)}
 #billet .pt{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
 #tab-sieges > h2{margin-top:28px}
+.b-carb{background:var(--fjord)}.b-red{background:#7A8794}
+#billet-type .pt{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
+#tab-sieges h3{margin-top:24px}
+.comp-table #billet-type,.comp-table #billet-couts{min-width:0}
+#billet-couts td.num{white-space:normal}
