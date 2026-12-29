@@ -88,6 +88,30 @@
 
     <section class="tab" id="tab-sieges" hidden>
       <div id="sieges"><p class="lede">Chargement du plan des sièges…</p></div>
+
+      <h2>Que paie-t-on dans un billet ?</h2>
+      <p class="lede">Exemple : un billet adulte Air Transat Éco Standard, aller-retour direct Paris-CDG ↔ Québec, 937,90 € (prix affiché le 25/12/2026). Les compagnies ne publient pas le détail : seules les taxes officielles sont connues, le reste est calculé par différence.</p>
+      <div class="billet-barre" aria-hidden="true"><span class="b-tarif" style="width:88.5%"></span><span class="b-fr" style="width:6.4%"></span><span class="b-ca" style="width:5.1%"></span></div>
+      <div class="comp-table"><table id="billet">
+        <thead><tr><th>Composante</th><th>Par adulte, aller-retour</th><th>Source et fiabilité</th></tr></thead>
+        <tbody>
+          <tr><td><span class="pt b-tarif"></span>Tarif de la compagnie, surcharges et redevances des aéroports</td><td class="num">≈ 825 à 833 €</td><td>Calculé par différence (88 à 89 % du billet). La part de la surcharge carburant et des redevances d'Aéroports de Paris n'est pas publiée.</td></tr>
+          <tr><td><span class="pt b-fr"></span>Tarif de solidarité (« taxe Chirac »), au départ de France</td><td class="num">40,00 €</td><td>Officiel. Destination « lointaine » : le Canada est jugé par la distance jusqu'à l'aéroport d'Ottawa, la capitale, au-delà de 5 500 km de Paris (≈ 5 660 km, mon calcul). Notice DGAC du 1er juin 2026.</td></tr>
+          <tr><td><span class="pt b-fr"></span>Tarif « aviation civile »</td><td class="num">9,25 €</td><td>Officiel pour les vols jusqu'au 31/03/2026 ; revalorisé chaque 1er avril, montant d'août 2027 pas encore publié. Notice DGAC de janvier 2026.</td></tr>
+          <tr><td><span class="pt b-fr"></span>Sûreté et sécurité à Paris-CDG</td><td class="num">3,30 à 11,80 €</td><td>Fourchette officielle des grands aéroports ; le montant exact de CDG n'a pas été lu. Notice DGAC de juillet 2026.</td></tr>
+          <tr><td><span class="pt b-fr"></span>Péréquation aéroportuaire</td><td class="num">1,35 €</td><td>Officiel depuis le 1er juillet 2026. Même notice.</td></tr>
+          <tr><td><span class="pt b-fr"></span>Majoration CDG Express (départ et arrivée à CDG)</td><td class="num">2,14 €</td><td>1,07 € par passage à CDG à partir du 1er avril 2027 (arrêté du 11/12/2026, relayé par la presse spécialisée).</td></tr>
+          <tr><td><span class="pt b-ca"></span>Droit pour la sécurité des passagers du transport aérien (Canada)</td><td class="num">34,42 CAD ≈ 22,41 €</td><td>Officiel, départ international du Canada. Loi sur le droit pour la sécurité des passagers du transport aérien.</td></tr>
+          <tr><td><span class="pt b-ca"></span>Frais d'amélioration aéroportuaire de Québec</td><td class="num">40,00 CAD ≈ 26,04 €</td><td>Officiel, par passager embarqué à Québec. Cahier tarifaire 2026 de l'Aéroport de Québec.</td></tr>
+          <tr><td><b>Taxes identifiées, total</b></td><td class="num">≈ 104 à 113 €</td><td>11 à 12 % du billet. Conversion : 1 € = 1,5362 CAD (Banque centrale européenne, 24/12/2026).</td></tr>
+        </tbody>
+      </table></div>
+      <ul class="comp-reserves">
+        <li>Les enfants paient les mêmes taxes : l'écart de prix enfant (831,90 €, soit 106 € de moins) porte entièrement sur le tarif de la compagnie.</li>
+        <li>Les options s'ajoutent à ce billet : siège choisi, bagage en soute (inclus en Éco Standard, payant en Éco Budget), embarquement prioritaire.</li>
+        <li>Le détail exact, taxe par taxe, apparaît sur le récapitulatif de paiement de la compagnie, juste avant l'achat.</li>
+      </ul>
+      <p class="comp-sources">Sources : <a href="https://www.ecologie.gouv.fr/sites/default/files/documents/Notice%20TS%20FR%202026%20copie_0.pdf" target="_blank" rel="noopener">notice du tarif de solidarité</a>, <a href="https://www.ecologie.gouv.fr/sites/default/files/documents/Notice_TAC_FR_2026.pdf" target="_blank" rel="noopener">notice « aviation civile »</a>, <a href="https://www.ecologie.gouv.fr/sites/default/files/documents/Notice_T2S_FR_juillet2026.pdf" target="_blank" rel="noopener">notice sûreté et péréquation</a>, <a href="https://www.lechotouristique.com/transport/roissy-une-taxe-de-1-07-euro-par-passager-pour-financer-le-cdg-express" target="_blank" rel="noopener">majoration CDG Express</a>, <a href="https://laws-lois.justice.gc.ca/eng/acts/A-10.5/page-2.html" target="_blank" rel="noopener">loi canadienne sur le droit de sécurité</a>, <a href="https://aeroportdequebec.com/sites/default/files/inline-files/site%20AQi%20Cahier%20tarifaire%20AQi%202026.pdf" target="_blank" rel="noopener">cahier tarifaire de l'Aéroport de Québec</a>.</p>
     </section>
 
     <section class="tab" id="tab-journal" hidden>

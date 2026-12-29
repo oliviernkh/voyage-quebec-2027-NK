@@ -754,6 +754,7 @@
       ['.bud-poste', function (n) { return function () { var s = n.querySelector('select'); return 'Budget, poste « ' + txt(n.querySelector('.bud-nom')) + ' » : ' + (s ? s.options[s.selectedIndex].text : txt(n.querySelector('.bud-unique'))); }; }],
       ['.comp-reco', function (n) { return 'Comparatif des vols, ' + txt(n).slice(0, 200); }],
       ['#comparatif tbody tr', function (n) { var td = n.querySelectorAll('td'); return 'Comparatif des vols : ' + txt(td[0]) + ' (' + txt(td[1]) + ', ' + txt(td[2]) + ')'; }, true, 'td'],
+      ['#billet tbody tr', function (n) { var td = n.querySelectorAll('td'); return 'Prix d’un billet : ' + txt(td[0]) + ' (' + txt(td[1]) + ')'; }, true, 'td'],
       ['.comp-reserves li', function (n) { return 'Comparatif des vols, réserve : ' + txt(n).slice(0, 200); }, true],
       ['.prop', function (n) { return 'Proposition « ' + txt(n.querySelector('h3')) + ' »'; }],
       ['.tab > h2', function (n) { return 'Rubrique « ' + txt(n) + ' »'; }, true],
