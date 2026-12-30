@@ -1,5 +1,6 @@
 // Assistant de voyage (Mistral) : répond aux questions et prépare des propositions de modification.
 import { autorise, nettoyerChangements } from './_commun.js';
+import { demandeVols, chercherVols } from './_vols.js';
 
 const MODELE = process.env.MISTRAL_MODEL || 'mistral-large-latest';
 const MODELE_WEB = process.env.MISTRAL_MODEL_WEB || MODELE;
@@ -41,7 +42,15 @@ export default async function handler(req, res) {
 
   const contexte = JSON.stringify(b.carnet || {}).slice(0, 60000);
   const aPropos = b.aPropos ? `\nL'utilisateur commente cet élément du carnet : ${String(b.aPropos).slice(0, 600)}` : '';
-  const messages = [{ role: 'system', content: CONSIGNES + `\nAujourd'hui : ${new Date().toISOString().slice(0, 10)}.\nDonnées du carnet (JSON) :\n${contexte}${aPropos}` }, ...historique];
+  // Vols réels (Google Flights) si la clé SerpApi est configurée et que la question porte sur des vols.
+  let volsTexte = '';
+  if (process.env.SERPAPI_KEY && !b.piece) {
+    try {
+      const q = await demandeVols(historique, petitAppel);
+      if (q) volsTexte = `\nRÉSULTATS DU MOTEUR DE VOLS (données réelles, à utiliser en priorité et à reprendre intégralement dans un tableau ; cite la source « Google Flights, relevé le … » et ne remplace pas ces données par la recherche web) :\n${JSON.stringify(await chercherVols(q)).slice(0, 30000)}`;
+    } catch (e) { console.error('Vols', e); }
+  }
+  const messages = [{ role: 'system', content: CONSIGNES + `\nAujourd'hui : ${new Date().toISOString().slice(0, 10)}.\nDonnées du carnet (JSON) :\n${contexte}${aPropos}${volsTexte}` }, ...historique];
 
   const systeme = messages[0].content;
   // Pièce jointe éventuelle (image, PDF ou texte), jointe au dernier message seulement, jamais conservée.
@@ -113,6 +122,14 @@ async function viaConversations(systeme, historique, json) {
   }
   if (!texte.trim()) { console.error('Conversations vide', JSON.stringify(j).slice(0, 3000)); return { statut: 422 }; }
   return { texte, sources };
+}
+
+async function petitAppel(modele, messages) {
+  const r = await fetch(URL_API, { method: 'POST', headers: ENTETES(), signal: AbortSignal.timeout(20000),
+    body: JSON.stringify({ model: modele, messages, temperature: 0, max_tokens: 200, response_format: { type: 'json_object' } }) });
+  if (!r.ok) throw new Error('Extraction ' + r.status);
+  const j = await r.json(); const c = j.choices?.[0]?.message?.content;
+  return typeof c === 'string' ? c : '';
 }
 
 async function viaChat(messages) {
