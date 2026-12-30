@@ -134,7 +134,7 @@ async function petitAppel(modele, messages) {
 
 async function viaChat(messages) {
   const r = await fetch(URL_API, {
-    method: 'POST', headers: ENTETES(), signal: AbortSignal.timeout(50000),
+    method: 'POST', headers: ENTETES(), signal: AbortSignal.timeout(220000),
     body: JSON.stringify({ model: MODELE, messages, temperature: 0.2, max_tokens: 10000, response_format: { type: 'json_object' } })
   }).catch(e => { console.error('Chat', e); return null; });
   if (!r) return { statut: 504 };

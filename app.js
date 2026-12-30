@@ -764,7 +764,7 @@
       if (j.proposition) carteBrouillon(j.proposition);
     }).catch(function (e) {
       attente.remove();
-      bulle('assistant erreur', e.message);
+      bulle('assistant erreur', /load failed|failed to fetch|networkerror/i.test(e.message) ? 'La connexion a été coupée avant la réponse (réseau ou délai trop long). Réessayez ; avec une pièce jointe, la lecture peut prendre jusqu’à 2 minutes.' : e.message);
       CONV.pop();
     }).then(function () { $('chat-send').disabled = false; });
   }
