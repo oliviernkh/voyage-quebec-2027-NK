@@ -290,3 +290,6 @@ details.hist summary{cursor:pointer;padding:14px 16px;font-family:var(--display)
 #tab-sieges h3{margin-top:24px}
 .comp-table #billet-type,.comp-table #billet-couts{min-width:0}
 #billet-couts td.num{white-space:normal}
+.msg.md{white-space:normal}.msg.md h3,.msg.md h4,.msg.md h5{margin:10px 0 4px;font-size:1rem;color:var(--fleuve)}.msg.md p{margin:6px 0}.msg.md ul{margin:6px 0;padding-left:18px}
+.msg.md table{border-collapse:collapse;font-size:.82rem;margin:6px 0;display:block;overflow-x:auto;max-width:100%}.msg.md th,.msg.md td{border:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}.msg.md th{background:var(--ciel)}
+.msg .pdf{margin-top:8px}.msg .pdf-lien{margin-top:6px;background:none;border:0;padding:0;color:var(--fleuve-2);text-decoration:underline;font:inherit;font-size:.82rem;cursor:pointer}

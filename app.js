@@ -606,6 +606,60 @@
   }
   function fermerChat() { $('chat').hidden = true; $('chat-fab').hidden = false; }
 
+  /* Markdown simple (titres, listes, tableaux, gras, liens) : le texte est échappé avant toute balise. */
+  function md(texte) {
+    function esc(x) { return x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function inl(x) {
+      return esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    }
+    var out = [], liste = false, table = null, para = [];
+    function fin() {
+      if (para.length) { out.push('<p>' + para.join('<br>') + '</p>'); para = []; }
+      if (liste) { out.push('</ul>'); liste = false; }
+      if (table) { out.push('<table>' + table.join('') + '</table>'); table = null; }
+    }
+    String(texte || '').split(/\r?\n/).forEach(function (l) {
+      var t = l.trim(), m;
+      if (/^\|.*\|$/.test(t)) {
+        if (/^\|[\s:|-]+\|$/.test(t)) return;
+        if (!table) { fin(); table = []; }
+        var cel = t.slice(1, -1).split('|').map(function (c) { return inl(c.trim()); });
+        var tag = table.length ? 'td' : 'th';
+        table.push('<tr>' + cel.map(function (c) { return '<' + tag + '>' + c + '</' + tag + '>'; }).join('') + '</tr>');
+      } else if ((m = /^(#{1,3})\s+(.*)$/.exec(t))) { fin(); out.push('<h' + (m[1].length + 2) + '>' + inl(m[2]) + '</h' + (m[1].length + 2) + '>'); }
+      else if ((m = /^(?:[-*•])\s+(.*)$/.exec(t))) {
+        if (para.length || table) fin();
+        if (!liste) { out.push('<ul>'); liste = true; }
+        out.push('<li>' + inl(m[1]) + '</li>');
+      } else if (!t) fin();
+      else { if (liste || table) fin(); para.push(inl(t)); }
+    });
+    fin();
+    return out.join('');
+  }
+
+  /* Enregistrer une réponse en PDF : document mis en page, ouvert dans un onglet, puis « Imprimer → Enregistrer en PDF ». */
+  function enPdf(titre, texte, sources) {
+    var w = window.open('', '_blank');
+    if (!w) { alert('Autorisez l’ouverture d’un nouvel onglet pour créer le PDF.'); return; }
+    var esc = function (x) { return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+    var src = (sources || []).map(function (x) { return '<li><a href="' + esc(x.url) + '">' + esc(x.titre || x.url) + '</a><br><span class="u">' + esc(x.url) + '</span></li>'; }).join('');
+    var date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+    w.document.write('<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(titre) + '</title><style>' +
+      '@page{size:A4;margin:16mm 14mm}body{-webkit-print-color-adjust:exact;print-color-adjust:exact;font:11pt/1.45 -apple-system,"Segoe UI",Roboto,sans-serif;color:#10222F;max-width:760px;margin:0 auto;padding:16px}' +
+      'header{border-bottom:3px solid #0D3B5E;padding-bottom:8px;margin-bottom:14px}header h1{margin:0;font-size:19pt;color:#0D3B5E}header p{margin:4px 0 0;color:#4A5D6B;font-size:9.5pt}' +
+      'h3{font-size:14pt;color:#0D3B5E;margin:18px 0 6px}h4{font-size:12pt;color:#164E78;margin:14px 0 4px}h5{font-size:11pt;margin:12px 0 4px}' +
+      'table{border-collapse:collapse;width:100%;margin:8px 0;font-size:10pt;page-break-inside:auto}th{background:#0D3B5E;color:#fff;text-align:left}th,td{padding:5px 7px;border:1px solid #D6E3EC;vertical-align:top}tr{page-break-inside:avoid}tr:nth-child(even) td{background:#EEF5F9}' +
+      'ul{padding-left:20px}a{color:#164E78}.src{margin-top:20px;font-size:9pt;border-top:1px solid #D6E3EC}.u{color:#4A5D6B;word-break:break-all}footer{margin-top:16px;font-size:8.5pt;color:#4A5D6B}' +
+      '.bar{position:sticky;top:0;background:#fff;padding:8px 0;text-align:right}.bar button{font:inherit;background:#0D3B5E;color:#fff;border:0;border-radius:8px;padding:8px 14px}@media print{.bar{display:none}}' +
+      '</style></head><body><div class="bar"><button onclick="print()">Enregistrer en PDF</button></div><header><h1>' + esc(titre) + '</h1><p>Voyage au Québec, août 2027 · document créé le ' + date + ' par l’assistant du carnet</p></header>' +
+      md(texte) + (src ? '<section class="src"><h4>Sources</h4><ul>' + src + '</ul></section>' : '') +
+      '<footer>Informations trouvées en ligne ou tirées du carnet, à confirmer avant toute réservation. Rien n’est réservé.</footer>' +
+      '<script>setTimeout(function(){print()},400)<\/script></body></html>');
+    w.document.close();
+  }
+
   function bulle(role, texte) {
     var b = el('div', 'msg ' + role, texte);
     $('chat-log').appendChild(b);
@@ -662,14 +716,19 @@
     $('chat-send').disabled = true;
     api('/api/chat', { messages: CONV, carnet: carnetCompact(), ids: idsConnus(), aPropos: A_PROPOS, piece: piece }).then(function (j) {
       attente.remove();
-      var rep = bulle('assistant', j.reponse || '…');
+      var rep = bulle('assistant', '');
+      rep.classList.add('md'); rep.innerHTML = md(j.reponse || '…');
       var srcs = (j.sources || []).filter(function (x) { return x && safeUrl(x.url); });
+      var pdf = el('button', j.document ? 'btn pdf' : 'pdf-lien', j.document ? 'Télécharger le PDF' : 'Enregistrer en PDF');
+      pdf.type = 'button';
+      pdf.addEventListener('click', function () { enPdf(j.document || 'Réponse de l’assistant', j.reponse || '', srcs); });
       if (srcs.length) {
         var ul = el('ul', 'sources');
         srcs.forEach(function (x) { ul.appendChild(add(el('li'), link(x.url, x.titre || x.url))); });
         add(rep, el('p', 'sources-titre', 'Sources trouvées sur le web (à vérifier) :'), ul);
-        $('chat-log').scrollTop = $('chat-log').scrollHeight;
       }
+      rep.appendChild(pdf);
+      $('chat-log').scrollTop = $('chat-log').scrollHeight;
       CONV.push({ role: 'assistant', content: j.reponse || '' });
       if (j.proposition) carteBrouillon(j.proposition);
     }).catch(function (e) {

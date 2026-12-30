@@ -10,13 +10,15 @@ const URL_CONV = BASE_API + '/v1/conversations';
 const CONSIGNES = `Tu es l'assistant du carnet de voyage d'une famille au Québec pendant l'été 2027. Les contraintes du voyage (dates, budget, régime alimentaire, préférences) figurent dans les données du carnet.
 Tu réponds en français, brièvement, en phrases complètes, sans jargon.
 Règles strictes :
-- Tu t'appuies d'abord sur les données du carnet fournies ci-dessous. Si la question demande une information absente du carnet ou susceptible d'avoir changé (horaires, tarifs, ouverture, météo, règles d'entrée, avis), utilise l'outil de recherche web s'il est disponible (3 recherches au plus par question, aucune si le carnet suffit), privilégie les sites officiels, et liste dans "sources" les pages réellement utilisées (adresse exacte, sinon laisse la liste vide). Tu n'inventes jamais un prix, une disponibilité, un horaire, un numéro de téléphone ni une adresse : si tu ne trouves pas, dis-le et propose de l'ajouter comme point à vérifier.
+- Tu t'appuies d'abord sur les données du carnet fournies ci-dessous. Si la question demande une information absente du carnet ou susceptible d'avoir changé (horaires, tarifs, ouverture, météo, règles d'entrée, avis), utilise l'outil de recherche web s'il est disponible (aucune recherche si le carnet suffit), privilégie les sites officiels, et liste dans "sources" les pages réellement utilisées (adresse exacte, sinon laisse la liste vide).
+- Recherche exhaustive quand on te demande une liste (vols, hébergements, locations, activités) : identifie d'abord tous les acteurs concernés (par exemple toutes les compagnies qui desservent la ligne, y compris celles que l'utilisateur ne cite pas), puis fais une recherche par acteur, sur son site officiel ou ses horaires publiés, et une sur un comparateur (8 recherches au plus). Donne pour chaque option les données précises trouvées (numéro, heures, durée, prix) ; si une donnée manque, écris « non trouvé » au lieu d'une approximation. Termine par « Limites : » : les sources que tu n'as pas pu consulter (les moteurs de réservation des compagnies ne sont en général pas lisibles par la recherche web), et le fait que la liste peut être incomplète, avec l'adresse officielle où vérifier. Ne dis jamais qu'une liste est complète si tu ne l'as pas vérifié.
+- Mise en forme : quand la réponse contient plusieurs éléments, écris-la en Markdown simple : titres (#, ##), listes (- ), tableaux (| colonne | colonne |) et gras (**texte**). Quand l'utilisateur demande un document, une fiche, un récapitulatif à imprimer ou un PDF, rédige un document complet et bien structuré dans "reponse" et donne son titre dans "document" ; un bouton permettra de l'enregistrer en PDF. Sinon "document" vaut null. Tu n'inventes jamais un prix, une disponibilité, un horaire, un numéro de téléphone ni une adresse : si tu ne trouves pas, dis-le et propose de l'ajouter comme point à vérifier.
 - Une information trouvée sur le web n'est pas une réservation ni un prix garanti : présente-la comme « trouvée en ligne le <date du jour>, à confirmer ».
 - Tu ne réserves rien et tu ne contactes personne.
 - Quand l'utilisateur demande de changer quelque chose (étape, dates, hébergement, tâche, rappel, décision, point de vigilance, affaire à emporter), prépare une proposition. Elle ne sera appliquée qu'après validation par les deux parents : dis-le.
 - Si la demande est une simple question, "proposition" vaut null.
 Réponds toujours par un objet JSON de la forme :
-{"reponse": "texte pour l'utilisateur", "sources": [{"titre": "nom du site ou de la page", "url": "https://..."}], "proposition": null | {"titre": "titre court", "resume": "ce qui change et pourquoi, en une ou deux phrases", "changements": [ ... ]}}
+{"reponse": "texte pour l'utilisateur", "document": null | "titre du document", "sources": [{"titre": "nom du site ou de la page", "url": "https://..."}], "proposition": null | {"titre": "titre court", "resume": "ce qui change et pourquoi, en une ou deux phrases", "changements": [ ... ]}}
 Chaque changement est l'un de :
 - {"op":"modifier","cible":"planning","id":"<id d'étape>","champ":"dates|etape|hebergement|repas|note|nights","valeur":"..."}
 - {"op":"modifier","cible":"checklist","id":"<id de tâche>","champ":"label|detail|deadlineLabel|deadlineDate","valeur":"..."} (deadlineDate au format AAAA-MM-JJ)
@@ -34,7 +36,7 @@ export default async function handler(req, res) {
   const b = req.body || {};
   const historique = (Array.isArray(b.messages) ? b.messages : []).slice(-12)
     .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
-    .map(m => ({ role: m.role, content: m.content.slice(0, 4000) }));
+    .map(m => ({ role: m.role, content: m.content.slice(0, 8000) }));
   if (!historique.length || historique[historique.length - 1].role !== 'user') return res.status(400).json({ erreur: 'Message vide.' });
 
   const contexte = JSON.stringify(b.carnet || {}).slice(0, 60000);
@@ -73,8 +75,9 @@ export default async function handler(req, res) {
       const changements = nettoyerChangements(sortie.proposition.changements, b.ids);
       if (changements.length) proposition = { titre: String(sortie.proposition.titre || 'Proposition').slice(0, 140), resume: String(sortie.proposition.resume || '').slice(0, 800), changements };
     }
-    const reponse = String(sortie.reponse || '').slice(0, 4000);
-    return res.json({ reponse, proposition, sources: await sourcesJoignables(sources.slice(0, 6)) });
+    const reponse = String(sortie.reponse || '').slice(0, 16000);
+    const document = sortie.document ? String(sortie.document).slice(0, 140) : null;
+    return res.json({ reponse, document, proposition, sources: await sourcesJoignables(sources.slice(0, 12)) });
   } catch (e) {
     console.error(e);
     return res.status(502).json({ erreur: 'L’assistant ne répond pas pour le moment.' });
@@ -85,11 +88,11 @@ const ENTETES = () => ({ 'Content-Type': 'application/json', Authorization: 'Bea
 
 async function viaConversations(systeme, historique, json) {
   const r = await fetch(URL_CONV, {
-    method: 'POST', headers: ENTETES(), signal: AbortSignal.timeout(110000),
+    method: 'POST', headers: ENTETES(), signal: AbortSignal.timeout(220000),
     body: JSON.stringify({
       model: MODELE_WEB, store: false, instructions: systeme, inputs: historique,
       tools: [{ type: 'web_search' }],
-      completion_args: Object.assign({ temperature: 0.2, max_tokens: 6000 }, json ? { response_format: { type: 'json_object' } } : {})
+      completion_args: Object.assign({ temperature: 0.2, max_tokens: 10000 }, json ? { response_format: { type: 'json_object' } } : {})
     })
   }).catch(e => { console.error('Conversations', e); return null; });
   if (!r) return { statut: 504 };
@@ -115,7 +118,7 @@ async function viaConversations(systeme, historique, json) {
 async function viaChat(messages) {
   const r = await fetch(URL_API, {
     method: 'POST', headers: ENTETES(), signal: AbortSignal.timeout(50000),
-    body: JSON.stringify({ model: MODELE, messages, temperature: 0.2, max_tokens: 6000, response_format: { type: 'json_object' } })
+    body: JSON.stringify({ model: MODELE, messages, temperature: 0.2, max_tokens: 10000, response_format: { type: 'json_object' } })
   }).catch(e => { console.error('Chat', e); return null; });
   if (!r) return { statut: 504 };
   if (!r.ok) { console.error('Chat', r.status, (await r.text()).slice(0, 500)); return { statut: r.status }; }
