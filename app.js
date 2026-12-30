@@ -640,7 +640,7 @@
   }
 
   /* Enregistrer une réponse en PDF : document mis en page, ouvert dans un onglet, puis « Imprimer → Enregistrer en PDF ». */
-  function enPdf(titre, texte, sources) {
+  function enImpression(titre, texte, sources) {
     var w = window.open('', '_blank');
     if (!w) { alert('Autorisez l’ouverture d’un nouvel onglet pour créer le PDF.'); return; }
     var esc = function (x) { return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
@@ -658,6 +658,37 @@
       '<footer>Informations trouvées en ligne ou tirées du carnet, à confirmer avant toute réservation. Rien n’est réservé.</footer>' +
       '<script>setTimeout(function(){print()},400)<\/script></body></html>');
     w.document.close();
+  }
+
+  /* PDF en un clic : html2pdf (chargé à la demande) produit un vrai fichier ; repli sur la fenêtre d'impression. */
+  var H2P = null;
+  function chargerH2p() {
+    if (!H2P) H2P = new Promise(function (ok, ko) {
+      var sc = document.createElement('script');
+      sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+      sc.onload = function () { window.html2pdf ? ok(window.html2pdf) : ko(new Error('html2pdf absent')); };
+      sc.onerror = function () { H2P = null; ko(new Error('chargement impossible')); };
+      document.head.appendChild(sc);
+    });
+    return H2P;
+  }
+  function enPdf(titre, texte, sources, bouton) {
+    var esc = function (x) { return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+    var src = (sources || []).map(function (x) { return '<li>' + esc(x.titre || x.url) + '<br><span class="u">' + esc(x.url) + '</span></li>'; }).join('');
+    var date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+    var d = document.createElement('div');
+    d.className = 'pdf-doc';
+    d.innerHTML = '<header><h1>' + esc(titre) + '</h1><p>Voyage au Québec, août 2027 · document créé le ' + date + ' par l’assistant du carnet</p></header>' +
+      md(texte) + (src ? '<section class="src"><h4>Sources</h4><ul>' + src + '</ul></section>' : '') +
+      '<footer>Informations trouvées en ligne ou tirées du carnet, à confirmer avant toute réservation. Rien n’est réservé.</footer>';
+    var libelle = bouton ? bouton.textContent : '';
+    if (bouton) { bouton.disabled = true; bouton.textContent = 'Création du PDF…'; }
+    var fin = function () { d.remove(); if (bouton) { bouton.disabled = false; bouton.textContent = libelle; } };
+    var nom = (titre || 'document').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) + '.pdf';
+    chargerH2p().then(function (h2p) {
+      return h2p().set({ margin: [12, 10, 12, 10], filename: nom, image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, backgroundColor: '#ffffff' },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', 'h3', 'h4', 'li'] } }).from(d).save();
+    }).then(fin, function (e) { console.error('PDF', e); fin(); enImpression(titre, texte, sources); });
   }
 
   function bulle(role, texte) {
@@ -721,7 +752,7 @@
       var srcs = (j.sources || []).filter(function (x) { return x && safeUrl(x.url); });
       var pdf = el('button', j.document ? 'btn pdf' : 'pdf-lien', j.document ? 'Télécharger le PDF' : 'Enregistrer en PDF');
       pdf.type = 'button';
-      pdf.addEventListener('click', function () { enPdf(j.document || 'Réponse de l’assistant', j.reponse || '', srcs); });
+      pdf.addEventListener('click', function () { enPdf(j.document || 'Réponse de l’assistant', j.reponse || '', srcs, pdf); });
       if (srcs.length) {
         var ul = el('ul', 'sources');
         srcs.forEach(function (x) { ul.appendChild(add(el('li'), link(x.url, x.titre || x.url))); });

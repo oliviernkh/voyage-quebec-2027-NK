@@ -293,3 +293,8 @@ details.hist summary{cursor:pointer;padding:14px 16px;font-family:var(--display)
 .msg.md{white-space:normal}.msg.md h3,.msg.md h4,.msg.md h5{margin:10px 0 4px;font-size:1rem;color:var(--fleuve)}.msg.md p{margin:6px 0}.msg.md ul{margin:6px 0;padding-left:18px}
 .msg.md table{border-collapse:collapse;font-size:.82rem;margin:6px 0;display:block;overflow-x:auto;max-width:100%}.msg.md th,.msg.md td{border:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}.msg.md th{background:var(--ciel)}
 .msg .pdf{margin-top:8px}.msg .pdf-lien{margin-top:6px;background:none;border:0;padding:0;color:var(--fleuve-2);text-decoration:underline;font:inherit;font-size:.82rem;cursor:pointer}
+.pdf-doc{width:700px;box-sizing:border-box;padding:4px 8px;background:#fff;color:#10222F;font:11pt/1.45 -apple-system,"Segoe UI",Roboto,sans-serif}
+.pdf-doc header{border-bottom:3px solid #0D3B5E;padding-bottom:8px;margin-bottom:14px}.pdf-doc h1{margin:0;font-size:19pt;color:#0D3B5E}.pdf-doc header p{margin:4px 0 0;color:#4A5D6B;font-size:9.5pt}
+.pdf-doc h3{font-size:14pt;color:#0D3B5E;margin:18px 0 6px}.pdf-doc h4{font-size:12pt;color:#164E78;margin:14px 0 4px}.pdf-doc h5{font-size:11pt;margin:12px 0 4px}
+.pdf-doc table{border-collapse:collapse;width:100%;margin:8px 0;font-size:9.5pt}.pdf-doc th{background:#0D3B5E;color:#fff;text-align:left}.pdf-doc th,.pdf-doc td{padding:5px 7px;border:1px solid #D6E3EC;vertical-align:top}.pdf-doc tr:nth-child(even) td{background:#EEF5F9}
+.pdf-doc ul{padding-left:20px}.pdf-doc .src{margin-top:20px;font-size:9pt;border-top:1px solid #D6E3EC}.pdf-doc .u{color:#4A5D6B;word-break:break-all}.pdf-doc footer{margin-top:16px;font-size:8.5pt;color:#4A5D6B}

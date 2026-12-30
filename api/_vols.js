@@ -3,7 +3,7 @@ const MODELE_EXTRAIT = process.env.MISTRAL_MODEL_PETIT || 'mistral-small-latest'
 
 // 1) Un petit modèle dit si la question demande des vols, et lesquels.
 export async function demandeVols(historique, appelMistral) {
-  const consigne = `Aujourd'hui : ${new Date().toISOString().slice(0, 10)}. Si le dernier message demande des vols (horaires, liste, prix) entre deux villes à des dates précises, réponds par le JSON {"vols":{"depart":"code IATA d'aéroport ou de ville (ex. CDG, PAR)","arrivee":"code IATA (ex. YUL, YQB)","aller":"AAAA-MM-JJ","retour":"AAAA-MM-JJ ou null","adultes":2,"enfants":3,"direct":true}} ; adultes et enfants : 1 et 0 si non précisés ; direct : true si l'utilisateur demande des vols directs ou sans escale. Sinon réponds {"vols":null}.`;
+  const consigne = `Aujourd'hui : ${new Date().toISOString().slice(0, 10)}. Si le dernier message demande des vols (horaires, liste, prix) entre deux villes à des dates précises, réponds par le JSON {"vols":{"depart":"code IATA d'aéroport ou de ville (ex. CDG, PAR)","arrivee":"code IATA (ex. YUL, YQB)","aller":"AAAA-MM-JJ","retour":"AAAA-MM-JJ ou null","adultes":2,"enfants":3,"direct":true}} ; adultes et enfants : reprends ceux de la conversation, sinon 2 adultes et 3 enfants (la famille du carnet) ; direct : true si l'utilisateur demande des vols directs ou sans escale. Sinon, ou si le dernier message demande seulement de mettre en forme, résumer ou exporter en PDF une réponse déjà donnée, réponds {"vols":null}.`;
   const texte = await appelMistral(MODELE_EXTRAIT, [{ role: 'system', content: consigne }, ...historique.slice(-4)]);
   try {
     const v = JSON.parse(texte).vols;
