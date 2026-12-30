@@ -1000,12 +1000,13 @@
     box.appendChild(reset);
     if (taux.source) box.appendChild(el('p', 'comp-sources', 'Conversion : ' + taux.source + '.'));
     function maj() {
-      var tot = 0, tmin = 0, tmax = 0, nc = [];
+      var tot = 0, tmin = 0, tmax = 0, nc = [], paye = 0;
       lignes.forEach(function (l) {
         var o = l.opt(), e = enEuros(o, taux);
         l.row.classList.toggle('nc', !e);
         if (e) {
           tot += e.v; tmin += e.min; tmax += e.max;
+          if (o.paye) paye += e.v;
           l.mt.textContent = (e.min !== e.max ? euros(e.min) + ' – ' + euros(e.max) : (o.devise && o.devise !== 'EUR' ? '≈\u00a0' : '') + euros(e.v));
         } else { l.mt.textContent = 'Non chiffré'; nc.push(l.p.nom); }
         if (o.incomplet) nc.push(o.incomplet[0].toUpperCase() + o.incomplet.slice(1));
@@ -1020,6 +1021,8 @@
       var fourch = function (a, z) { return Math.round(a) === Math.round(z) ? euros(a) : euros(a) + ' – ' + euros(z); };
       add(resume,
         add(el('div', 'bud-kpi'), el('span', null, 'Total chiffré'), el('b', null, fourch(tmin, tmax))),
+        paye ? add(el('div', 'bud-kpi'), el('span', null, 'dont déjà payé'), el('b', null, euros(paye))) : null,
+        paye ? add(el('div', 'bud-kpi'), el('span', null, 'dont estimé'), el('b', null, fourch(tmin - paye, tmax - paye))) : null,
         add(el('div', 'bud-kpi ' + (rmin < 0 ? 'neg' : 'pos')), el('span', null, nc.length ? 'Budget restant, avant les postes non chiffrés' : 'Budget restant'), el('b', null, fourch(rmin, rmax))));
       if (nc.length) {
         var p = el('div', 'bud-nc');
