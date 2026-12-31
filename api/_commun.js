@@ -52,7 +52,7 @@ export async function lireStock() {
     if (!fs.existsSync(process.env.STOCK_LOCAL)) return { etag: null, donnees: { propositions: [] } };
     return { etag: 'local', donnees: JSON.parse(fs.readFileSync(process.env.STOCK_LOCAL, 'utf8')) };
   }
-  // L'etag de lecture (get) peut différer de celui qu'attend put({ ifMatch }) : on prend celui de l'API, lu avant le contenu.
+  // get() renvoie un etag faible (W/"…") que put({ ifMatch }) refuse : on prend celui de head(), lu avant le contenu.
   let etag;
   try { etag = (await head(FICHIER)).etag; } catch (e) {
     if (e instanceof BlobNotFoundError) return { etag: null, donnees: { propositions: [] } };
@@ -60,7 +60,6 @@ export async function lireStock() {
   }
   const r = await get(FICHIER, { access: 'private', useCache: false });
   if (!r) return { etag: null, donnees: { propositions: [] } };
-  if (r.blob.etag !== etag) console.log('etag get/head différents', r.blob.etag, etag);
   const texte = await new Response(r.stream).text();
   return { etag, donnees: JSON.parse(texte) };
 }
