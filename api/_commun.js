@@ -2,7 +2,7 @@
 import { timingSafeEqual, randomUUID, createHash, webcrypto } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { get, put, BlobPreconditionFailedError } from '@vercel/blob';
+import { get, head, put, BlobPreconditionFailedError, BlobNotFoundError } from '@vercel/blob';
 
 const FICHIER = 'propositions.json';
 
@@ -52,10 +52,17 @@ export async function lireStock() {
     if (!fs.existsSync(process.env.STOCK_LOCAL)) return { etag: null, donnees: { propositions: [] } };
     return { etag: 'local', donnees: JSON.parse(fs.readFileSync(process.env.STOCK_LOCAL, 'utf8')) };
   }
+  // L'etag de lecture (get) peut différer de celui qu'attend put({ ifMatch }) : on prend celui de l'API, lu avant le contenu.
+  let etag;
+  try { etag = (await head(FICHIER)).etag; } catch (e) {
+    if (e instanceof BlobNotFoundError) return { etag: null, donnees: { propositions: [] } };
+    throw e;
+  }
   const r = await get(FICHIER, { access: 'private', useCache: false });
   if (!r) return { etag: null, donnees: { propositions: [] } };
+  if (r.blob.etag !== etag) console.log('etag get/head différents', r.blob.etag, etag);
   const texte = await new Response(r.stream).text();
-  return { etag: r.blob.etag, donnees: JSON.parse(texte) };
+  return { etag, donnees: JSON.parse(texte) };
 }
 
 // Lit, modifie et réécrit le fichier, en recommençant si quelqu'un a écrit entre-temps.
